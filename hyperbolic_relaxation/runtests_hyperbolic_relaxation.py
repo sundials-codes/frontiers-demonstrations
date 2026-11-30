@@ -214,10 +214,7 @@ x_metrics = [('StepAttempts', 'step-attempts','step_attempts'),
              ('Implicit_solves', 'implicit-solves','implicit_solves'), 
              ('runtime', 'runtime','runtime')]
 
-y_metrics = [('err_rho', 'err_rho','err_rho'),
-             ('err_vel', 'err_vel','err_vel'),
-             ('err_et', 'err_et','err_et'),
-             ('err_prz', 'err_prz','err_prz')]
+y_metrics = [('err_rho', 'err_rho','err_rho')]   # efficiency plots for the density error only
 
 for x_metric, x_label, x_filename in x_metrics:
     for y_metric, y_label, y_filename in y_metrics:

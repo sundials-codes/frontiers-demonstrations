@@ -181,7 +181,7 @@ There are two ways to run the examples:
 
 The `statistics` folder (at the top level) already contains the Excel files with the results used in the paper:
 
-* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx`
+* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx` (sigma = 0.1 and 0.02). The files `linear_adv_rec_stats_fixed_all_sigmas.xlsx` and `linear_adv_rec_stats_adaptive_all_sigmas.xlsx` keep earlier results for sigma = 0.1, 0.05, 0.02 and 0.01; they are not used or changed by the scripts.
 * `statistics/population` - `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, `bisection_final_brackets.xlsx`, `bisection_ssp_final_brackets.xlsx`
 * `statistics/hyperbolic-relaxation` - `hyperbolic_relaxation_stats_fixed.xlsx`, `hyperbolic_relaxation_stats_adaptive.xlsx`
 
@@ -238,7 +238,7 @@ All plots are saved in `bin`.
 |--------|--------------|
 | `population_fixed_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the fixed runs only; writes `population_ssp_runs_with_bisection_fixed.xlsx` |
 | `population_adaptive_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the adaptive runs only; writes `population_ssp_runs_with_bisection_adaptive.xlsx` |
-| `population_efficiency_plots.sh` | efficiency plots : `<x>_error_population_<d>.png` |
+| `population_efficiency_plots.sh` | efficiency plots for d = 0.02 and d = 0.04: `<x>_error_population_<d>.png` |
 | `population_finalSoln_plots.sh` | final-time solution of SSP423 with fixed steps for d = 0.02 (dt = 0.6665, 0.8246) and d = 0.04 (dt = 0.6249, 0.8911): `finalSoln_<d>_fixed_SSP423_<dt>.png` |
 
 Notes:
@@ -252,7 +252,7 @@ Notes:
 |--------|--------------|
 | `hyperbolic_relaxation_fixed_stats.sh` | fixed step runs, writes `hyperbolic_relaxation_stats_fixed.xlsx` |
 | `hyperbolic_relaxation_adaptive_stats.sh` | adaptive runs, writes `hyperbolic_relaxation_stats_adaptive.xlsx` |
-| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots: `<x>_<error>_hyperbolic.png` |
+| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots for the density error: `<x>_err_rho_hyperbolic.png` |
 | `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution: `hyperbolic_relaxation_final_<variable>.png` |
 | `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17: `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
 
@@ -272,7 +272,7 @@ The `.sh` scripts call the following Python scripts, which can also be run direc
   python3 runtests_linear_adv_rec.py [adaptive | fixed | plots]
   python3 runtests_population.py uncheckedSMOOTH
   python3 runtests_population.py ssp [adaptive | fixed]
-  python3 runtests_population.py plots
+  python3 runtests_population.py plots [diffk0 diffk02 diffk04]
   python3 runtests_hyperbolic_relaxation.py [adaptive | fixed | plots]
 ```
 

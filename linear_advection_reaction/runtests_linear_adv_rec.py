@@ -125,39 +125,9 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
                 if line.startswith("pulseP1 ="):
                     val = "True" 
                     modified_lines.append(f"pulseP1 = {val}\n")
-                elif line.startswith("pulseP05 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP05 = {val}\n")
                 elif line.startswith("pulseP02 ="):
                     val = "False" 
                     modified_lines.append(f"pulseP02 = {val}\n")
-                elif line.startswith("pulseP01 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP01 = {val}\n")
-                else:
-                    modified_lines.append(line)
-            # write the modified line to the python script
-            with open(datafile, "w") as f:
-                f.writelines(modified_lines)
-        
-        # Pulse = 0.05   
-        elif (pulseName == "pulseP05"):
-            with open(datafile, "r") as file:
-                original_lines = file.readlines()
-            modified_lines = []
-            for line in original_lines:
-                if line.startswith("pulseP1 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP1 = {val}\n")
-                elif line.startswith("pulseP05 ="):
-                    val = "True" 
-                    modified_lines.append(f"pulseP05 = {val}\n")
-                elif line.startswith("pulseP02 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP02 = {val}\n")
-                elif line.startswith("pulseP01 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP01 = {val}\n")
                 else:
                     modified_lines.append(line)
             # write the modified line to the python script
@@ -173,38 +143,9 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
                 if line.startswith("pulseP1 ="):
                     val = "False" 
                     modified_lines.append(f"pulseP1 = {val}\n")
-                elif line.startswith("pulseP05 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP05 = {val}\n")
                 elif line.startswith("pulseP02 ="):
                     val = "True" 
                     modified_lines.append(f"pulseP02 = {val}\n")
-                elif line.startswith("pulseP01 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP01 = {val}\n")
-                else:
-                    modified_lines.append(line)
-            # write the modified line to the python script
-            with open(datafile, "w") as f:
-                f.writelines(modified_lines)
-        #Pulse = 0.01                
-        elif (pulseName == "pulseP01"):
-            with open(datafile, "r") as file:
-                original_lines = file.readlines()
-            modified_lines = []
-            for line in original_lines:
-                if line.startswith("pulseP1 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP1 = {val}\n")
-                elif line.startswith("pulseP05 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP05 = {val}\n")
-                elif line.startswith("pulseP02 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP02 = {val}\n")
-                elif line.startswith("pulseP01 ="):
-                    val = "True" 
-                    modified_lines.append(f"pulseP01 = {val}\n")
                 else:
                     modified_lines.append(line)
             # write the modified line to the python script
@@ -251,7 +192,7 @@ for i in range(10,-2,-1):
     fixed_params.append(0.005/(2.0**i))
 
 k1values = [1e4]
-pulse_steepness = {"pulseP1": 0.1, "pulseP05": 0.05, "pulseP02": 0.02, "pulseP01": 0.01} # steepness of the pulse
+pulse_steepness = {"pulseP1": 0.1, "pulseP02": 0.02} # steepness of the pulse
 
 
 # ----------------------------------------------------------------------------------------------------

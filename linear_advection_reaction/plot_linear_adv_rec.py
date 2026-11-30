@@ -157,25 +157,18 @@ def read_ref_solution(filename):
 
 ## -------------------- Compute L-infinty norm using the reference solution -----------------------
 pulseP1 = True
-pulseP05 = False
 pulseP02 = False
-pulseP01 = False
 
 if pulseP1:
     uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP1.txt")
-elif pulseP05:
-    uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP05.txt")
 elif pulseP02:
     uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP02.txt")
-elif pulseP01:
-    uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP01.txt")
 #end
 
 elmaxu = 0.0 
 elmaxv = 0.0 
 elmaxuv = 0.0 
   
-# uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP05.txt")
 elmaxu = np.max(np.abs(uSol_ref - uSol_lastStep))
 elmaxv = np.max(np.abs(vSol_ref - vSol_lastStep))
 elmaxuv = np.max(np.abs(uvSol_ref - fullSol_lastStep))

@@ -38,7 +38,8 @@
 #
 #   MODE = "plots"
 #       Only makes the efficiency plots from population_ssp_runs_with_bisection_fixed.xlsx and
-#       population_ssp_runs_with_bisection_adaptive.xlsx (no runs).
+#       population_ssp_runs_with_bisection_adaptive.xlsx (no runs). Optional further arguments select the diffusion
+#       coefficients to plot, e.g.  python3 runtests_population.py plots diffk02 diffk04  (default: all).
 #-------------------------------------------------------------------------------------------------------------------------------------
 
 # imports
@@ -60,8 +61,13 @@ if len(sys.argv) > 1:
     MODE = sys.argv[1]
 
 # run types for MODE = "ssp": both by default, or only the one given as the second argument ("fixed" or "adaptive")
+# diffusion coefficients for MODE = "plots": all by default, or the names given as further arguments (e.g. diffk02 diffk04)
 SSP_RUNTYPES = ['fixed', 'adaptive']
-if len(sys.argv) > 2:
+PLOT_KNAMES  = None
+if MODE == "plots":
+    if len(sys.argv) > 2:
+        PLOT_KNAMES = sys.argv[2:]
+elif len(sys.argv) > 2:
     if sys.argv[2] not in ('fixed', 'adaptive'):
         sys.exit("Error: the second argument must be \"fixed\" or \"adaptive\".")
     SSP_RUNTYPES = [sys.argv[2]]
@@ -434,7 +440,12 @@ if MODE == "plots" or (MODE == "ssp" and len(SSP_RUNTYPES) == 2):
                  ('runtime', 'runtime', 'runtime')]
     y_metrics = [('error', 'error', 'error')]
 
+    if PLOT_KNAMES is not None and any(k not in diff_coef for k in PLOT_KNAMES):
+        sys.exit("Error: diffusion coefficient names must be among " + ", ".join(diff_coef.keys()) + ".")
+
     for k_name, k_val in diff_coef.items():
+        if PLOT_KNAMES is not None and k_name not in PLOT_KNAMES:
+            continue
         for x_metric, x_label, x_filename in x_metrics:
             for y_metric, y_label, y_filename in y_metrics:
                 fig, ax = plt.subplots(figsize=(7, 6))

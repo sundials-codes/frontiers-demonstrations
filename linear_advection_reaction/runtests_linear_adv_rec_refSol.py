@@ -91,7 +91,7 @@ ARK845 = "./linear_adv_rec_refSol   --dirk_table ARKODE_ARK548L2SA_DIRK_8_4_5   
 
 adaptive_params = [1e-13] #relative tolerance for reference solution
 k1values = [1e4]
-pulse_steepness = {"pulseP1": 0.1, "pulseP05": 0.05, "pulseP02": 0.02, "pulseP01": 0.01} # steepness of the pulse
+pulse_steepness = {"pulseP1": 0.1, "pulseP02": 0.02} # steepness of the pulse
 
 ## Integrator types
 solvertype = [{'name': 'ARK-8-4-5', 'exe': ARK845}]

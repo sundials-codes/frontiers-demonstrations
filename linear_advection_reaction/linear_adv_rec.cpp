@@ -25,8 +25,7 @@
  * The boundary condition is u(0,t) = 1 + exp(-(t-0.8)^2/(2*sigma^2)).
  * 
  * sigma is a parameter that controls the steepness of the pulse at 
- * the left boundary. The parameter sigma can be 0.1, 0.05, 0.01, 0.02. 
- * However the default is 0.05.
+ * the left boundary. The parameter sigma can be 0.1, 0.02.
  *
  * The spatial derivatives are computed 3rd (boundary) and 4th (interior) 
  * order finite differences, with the data distributed over N = 400 points
