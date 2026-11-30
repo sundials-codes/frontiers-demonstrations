@@ -69,7 +69,7 @@ cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DENABLE_MPI=ON -DSUNDIALS_I
 make -j install
 ```
 
-To make the step size history plots of the hyperbolic relaxation example (Fig. 12 of the paper), SUNDIALS must also be built with logging enabled, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the `cmake` command above. This is not needed for any other result.
+To make the step size history plots of the hyperbolic relaxation example, SUNDIALS must also be built with logging enabled, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the `cmake` command above. This is not needed for any other result.
 
 Instructions for building SUNDIALS with additional options [may be found here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html).
 
@@ -229,8 +229,8 @@ All plots are saved in `bin`. Figure numbers refer to the paper on embedded IMEX
 |--------|--------------|
 | `linear_adv_rec_fixed_stats.sh` | fixed step runs, writes `linear_adv_rec_stats_fixed.xlsx` |
 | `linear_adv_rec_adaptive_stats.sh` | adaptive runs, writes `linear_adv_rec_stats_adaptive.xlsx` |
-| `linear_adv_rec_efficiency_plots.sh` | efficiency plots (Fig. 7): `<x>_erroruv_LAR_<sigma>.png` |
-| `linear_adv_rec_refSol_plots.sh` | u-component of the reference solution at the initial and final time for sigma = 0.1 and 0.02 (Fig. 6): `linear-advection-reaction-u-ref-sol-sigma-p1.png`, `linear-advection-reaction-u-ref-sol-sigma-p02.png` |
+| `linear_adv_rec_efficiency_plots.sh` | efficiency plots: `<x>_erroruv_LAR_<sigma>.png` |
+| `linear_adv_rec_refSol_plots.sh` | u-component of the reference solution at the initial and final time for sigma = 0.1 and 0.02: `linear-advection-reaction-u-ref-sol-sigma-p1.png`, `linear-advection-reaction-u-ref-sol-sigma-p02.png` |
 
 #### Population density
 
@@ -238,8 +238,8 @@ All plots are saved in `bin`. Figure numbers refer to the paper on embedded IMEX
 |--------|--------------|
 | `population_fixed_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the fixed runs only; writes `population_ssp_runs_with_bisection_fixed.xlsx` |
 | `population_adaptive_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the adaptive runs only; writes `population_ssp_runs_with_bisection_adaptive.xlsx` |
-| `population_efficiency_plots.sh` | efficiency plots (Fig. 9): `<x>_error_population_<d>.png` |
-| `population_finalSoln_plots.sh` | final-time solution of SSP423 with fixed steps for d = 0.02 (dt = 0.6665, 0.8246) and d = 0.04 (dt = 0.6249, 0.8911) (Fig. 8): `finalSoln_<d>_fixed_SSP423_<dt>.png` |
+| `population_efficiency_plots.sh` | efficiency plots : `<x>_error_population_<d>.png` |
+| `population_finalSoln_plots.sh` | final-time solution of SSP423 with fixed steps for d = 0.02 (dt = 0.6665, 0.8246) and d = 0.04 (dt = 0.6249, 0.8911): `finalSoln_<d>_fixed_SSP423_<dt>.png` |
 
 Notes:
 
@@ -252,11 +252,11 @@ Notes:
 |--------|--------------|
 | `hyperbolic_relaxation_fixed_stats.sh` | fixed step runs, writes `hyperbolic_relaxation_stats_fixed.xlsx` |
 | `hyperbolic_relaxation_adaptive_stats.sh` | adaptive runs, writes `hyperbolic_relaxation_stats_adaptive.xlsx` |
-| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots (Fig. 11): `<x>_<error>_hyperbolic.png` |
+| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots: `<x>_<error>_hyperbolic.png` |
 | `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution (Fig. 10): `hyperbolic_relaxation_final_<variable>.png` |
-| `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17 (Fig. 12): `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
+| `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17: `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
 
-**Logging (needed only for the step size history plots, Fig. 12):** SUNDIALS must be built with logging level 3 (info) or higher, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the SUNDIALS `cmake` command (see [SUNDIALS](#sundials) above), and this repository must then be rebuilt. With a lower level, the log file `sun.log` is not written and the plots cannot be made. The plots are made with `log_example.py` (installed in `bin`), which uses the `suntools` Python package from the SUNDIALS source in `deps/sundials/tools`; if your SUNDIALS source is elsewhere, run the script as `SUNTOOLS_DIR=<path-to-sundials>/tools ./hyperbolic_relaxation_stepsize_plots.sh`.
+**Logging (needed only for the step size history plots):** SUNDIALS must be built with logging level 3 (info) or higher, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the SUNDIALS `cmake` command (see [SUNDIALS](#sundials) above), and this repository must then be rebuilt. With a lower level, the log file `sun.log` is not written and the plots cannot be made. The plots are made with `log_example.py` (installed in `bin`), which uses the `suntools` Python package from the SUNDIALS source in `deps/sundials/tools`; if your SUNDIALS source is elsewhere, run the script as `SUNTOOLS_DIR=<path-to-sundials>/tools ./hyperbolic_relaxation_stepsize_plots.sh`.
 
 ### Running the Python scripts directly
 

@@ -15,7 +15,8 @@ import matplotlib.pyplot as plt
 outfile  = sys.argv[1] if len(sys.argv) > 1 else "populationModel_frames.png"
 negsteps = sys.argv[2] if len(sys.argv) > 2 else "not counted"
 label    = sys.argv[3] if len(sys.argv) > 3 else ""
-# optional fourth argument "notitle": save the plot without a title (as in the paper, used by population_finalSoln_plots.sh)
+# optional fourth argument "notitle": save the plot without a title and without using the reference solution
+# (as in the paper, used by population_finalSoln_plots.sh)
 notitle  = len(sys.argv) > 4 and sys.argv[4] == "notitle"
 
 # data file name
@@ -84,17 +85,19 @@ def read_ref_solution(filename):
     return np.array(last_line.split(), dtype=float)
 
 # reference solution for the diffusion coefficient in population.txt
-ref_files = {0.0: "referenceSoln_population_diffk0.txt",
-             0.02: "referenceSoln_population_diffk02.txt",
-             0.04: "referenceSoln_population_diffk04.txt"}
-pSol_ref = read_ref_solution(ref_files[diff_k])
-elmax = np.max(np.abs(pSol_ref - pSol_lastStep))
-dref  = max_first_derivative(pSol_ref, dx)
-rel_diff = abs(dref - lmax_pSol_xi) / dref
+# (not needed for a plot without a title, "notitle", so it is skipped there)
+if not notitle:
+    ref_files = {0.0: "referenceSoln_population_diffk0.txt",
+                 0.02: "referenceSoln_population_diffk02.txt",
+                 0.04: "referenceSoln_population_diffk04.txt"}
+    pSol_ref = read_ref_solution(ref_files[diff_k])
+    elmax = np.max(np.abs(pSol_ref - pSol_lastStep))
+    dref  = max_first_derivative(pSol_ref, dx)
+    rel_diff = abs(dref - lmax_pSol_xi) / dref
 
-print("Lmax error using reference solution = %.6e" % elmax)
-print("Reference first-derivative max = %.6f" % dref)
-print("Relative difference of first derivative = %.10e" % rel_diff)
+    print("Lmax error using reference solution = %.6e" % elmax)
+    print("Reference first-derivative max = %.6f" % dref)
+    print("Relative difference of first derivative = %.10e" % rel_diff)
 
 ## ------------------ Plot the solution at the final time step -----------------------
 if outfile.lower() != "none":
