@@ -69,7 +69,7 @@ cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DENABLE_MPI=ON -DSUNDIALS_I
 make -j install
 ```
 
-To make the step size history plots of the hyperbolic relaxation example, SUNDIALS must also be built with logging enabled, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the `cmake` command above. This is not needed for any other result.
+To make the step size history plots of the hyperbolic relaxation example, add `-DSUNDIALS_LOGGING_LEVEL=3` to the `cmake` command above (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler)).
 
 Instructions for building SUNDIALS with additional options [may be found here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html).
 
@@ -163,14 +163,14 @@ The examples use the following embedded implicit-explicit strong-stability-prese
 | SSP423  | `ARKODE_SSP_ESDIRK_4_2_3`      | `ARKODE_SSP_ERK_4_2_3`       |
 | SSP923  | `ARKODE_SSP_ESDIRK_9_2_3`      | `ARKODE_SSP_ERK_9_2_3`       |
 
-The coefficients of these methods are stored in `imex_ssp_tables/imex_ssp_tables.hpp`; for SSPL312 these are the updated embedding coefficients. When `USE_IMEX_SSP_TABLES` is `ON` (the default), every example is compiled with this header. When an example selects one of the methods above by name (through `ARKStepSetTableName`), the tables are built from the header and passed to SUNDIALS with `ARKStepSetTables`. Any other table name, e.g., the `ARKODE_ARK548L2SA_*` tables used for the reference solutions, is passed to SUNDIALS unchanged.
+The coefficients of these methods are stored in `imex_ssp_tables/imex_ssp_tables.hpp`. By default (`USE_IMEX_SSP_TABLES=ON`), the examples use the coefficients in this header, so the five methods do not need to be part of your SUNDIALS installation. When an example selects one of the methods above by name (through `ARKStepSetTableName`), the tables are built from the header and passed to SUNDIALS with `ARKStepSetTables`. Any other table name, e.g., the `ARKODE_ARK548L2SA_*` tables used for the reference solutions, is passed to SUNDIALS unchanged.
 
-Because the coefficients come from this header, the five methods do not need to be part of the SUNDIALS installation that is used. Other parts of SUNDIALS (e.g., step-size control) can change between SUNDIALS versions, so results may differ slightly between versions even though the method coefficients are the same. Results that are compared with each other should therefore be generated with the same SUNDIALS installation.
+Results can differ slightly between SUNDIALS versions (e.g., due to changes in step-size control), so results that are compared with each other should be generated with the same SUNDIALS installation.
 
 
 ## Running the Examples
 
-All scripts are run from the `bin` directory. If the Python packages were installed in a virtual environment, activate it first. Run the `.sh` scripts with `./` or `bash` (not with `python3`).
+All scripts are run from the `bin` directory. If the Python packages were installed in a virtual environment, activate it first. Run the `.sh` scripts with `./` or `bash`.
 
 There are two ways to run the examples:
 
@@ -179,7 +179,7 @@ There are two ways to run the examples:
 
 ### The `statistics` folder
 
-The `statistics` folder (at the top level, next to `bin`) already contains the Excel files with the results used in the paper:
+The `statistics` folder (at the top level) already contains the Excel files with the results used in the paper:
 
 * `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx`
 * `statistics/population` - `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, `bisection_final_brackets.xlsx`, `bisection_ssp_final_brackets.xlsx`
@@ -221,7 +221,7 @@ A typical sequence for one example is (any step can be skipped):
   ./linear_adv_rec_efficiency_plots.sh   # efficiency plots from the Excel files in statistics
 ```
 
-All plots are saved in `bin`. Figure numbers refer to the paper on embedded IMEX SSP methods.
+All plots are saved in `bin`.
 
 #### Linear advection-reaction
 
@@ -253,7 +253,7 @@ Notes:
 | `hyperbolic_relaxation_fixed_stats.sh` | fixed step runs, writes `hyperbolic_relaxation_stats_fixed.xlsx` |
 | `hyperbolic_relaxation_adaptive_stats.sh` | adaptive runs, writes `hyperbolic_relaxation_stats_adaptive.xlsx` |
 | `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots: `<x>_<error>_hyperbolic.png` |
-| `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution (Fig. 10): `hyperbolic_relaxation_final_<variable>.png` |
+| `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution: `hyperbolic_relaxation_final_<variable>.png` |
 | `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17: `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
 
 **Logging (needed only for the step size history plots):** SUNDIALS must be built with logging level 3 (info) or higher, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the SUNDIALS `cmake` command (see [SUNDIALS](#sundials) above), and this repository must then be rebuilt. With a lower level, the log file `sun.log` is not written and the plots cannot be made. The plots are made with `log_example.py` (installed in `bin`), which uses the `suntools` Python package from the SUNDIALS source in `deps/sundials/tools`; if your SUNDIALS source is elsewhere, run the script as `SUNTOOLS_DIR=<path-to-sundials>/tools ./hyperbolic_relaxation_stepsize_plots.sh`.
