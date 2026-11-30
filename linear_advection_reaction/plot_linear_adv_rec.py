@@ -15,6 +15,15 @@ from matplotlib.gridspec import GridSpec
 # data file name
 datafile = "linear_adv_rec.txt"
 
+# optional arguments: solution file and plot file name, e.g.
+#   python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP1.txt linear-advection-reaction-u-ref-sol-sigma-p1.png
+# plots the u-component at the initial and final time and stops (no error computation).
+# With no arguments (as used by runtests_linear_adv_rec.py), no plot is made.
+plotfile = None
+if len(sys.argv) > 2:
+    datafile = sys.argv[1]
+    plotfile = sys.argv[2]
+
 # return with an error if the file does not exist
 if not os.path.isfile(datafile):
     msg = "Error: file " + datafile + " does not exist"
@@ -83,71 +92,21 @@ with open(datafile, "r") as file:
     for i in range(len(fullSol[nsteps-1, :])):
         fullSol_lastStep[i] = fullSol[nsteps-1, i]
 
-    ##uncomment if you want to plot the initial and final solution for u component only. 
+    ## plot the initial and final solution for u component only (only when a plot file name is given, see above)
     ## you can modify the code to plot the initial and final solution for v component only 
-    # fig, (ax1) = plt.subplots(1, 1, figsize=(5, 5))
-    # ax1.plot(x, uSol[0, :], color = 'r', linestyle = '--', label = "initial solution")
-    # ax1.plot(x, uSol[-1, :], color = 'b', linestyle = '-', label = "final solution")
-    # ax1.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
-    # ax1.text(0.3, 1.8, "u-component", fontsize=15)
-    # ax1.grid(True)
-    # plt.savefig("linear_adv_rec_frames.png")
-    # plt.close()
-
-    ##uncomment if you want to plot the initial and final solution for u and v components separately
-    # fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 5))
-    # ax1.plot(x, uSol[0, :], color = 'r', linestyle = '--', label = "initial solution")
-    # ax1.plot(x, uSol[-1, :], color = 'b', linestyle = '-', label = "final solution")
-    # ax1.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
-    # ax1.set_title("u-component")
-    # ax1.grid(True)
-
-    # ax2.plot(x, vSol[0, :], color = 'r', linestyle = '--', label = "initial solution")
-    # ax2.plot(x, vSol[-1, :], color = 'b', linestyle = '-', label = "final solution")
-    # ax2.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
-    # ax2.set_title("v-component")
-    # ax2.grid(True)
-
-    # plt.savefig("linear_adv_rec_frames.png")
-    # plt.close()
-
-    ## uncomment the following lines if you want to plot the time evolution for each method, each sigma, each rtol or dt
-    ## uncomment the corresponding lines in runtests_linear_adv_rec.py to save the frames as png files
-    # # plot defaults: increase default font size, increase plot width, enable LaTeX rendering
-    # plt.rc("font", size=15)
-    # plt.rcParams["figure.figsize"] = [7.2, 4.8]
-    # plt.rcParams["text.usetex"] = True
-    # plt.rcParams["figure.constrained_layout.use"] = True
-
-    # ## subplots with time snapshots of the density, x-velocity, and pressure
-    # fig = plt.figure(figsize=(10, 5))
-    # gs = GridSpec(1, 3, figure=fig)
-    # ax00 = fig.add_subplot(gs[0, 0])  # left column
-    # ax01 = fig.add_subplot(gs[0, 1])  # middle column
-    # ax02 = fig.add_subplot(gs[0, 2])  # right column
-    # it = 0
-    # tval = repr(float(t[it])).zfill(3)
-    # ax00.plot(x, uSol[it, :], "-b",)
-    # ax00.set_title(r"$t =$ " + tval)
-    # ax00.set_ylabel(r"$u(t,x)$")
-    # ax00.set_xlabel(r"$x$")
-
-    # middleval = int(np.ceil(nsteps/2))
-    # it = middleval
-    # tval = repr(float(t[it])).zfill(3)
-    # ax01.plot(x, uSol[it, :], "-b")
-    # ax01.set_title(r"$t =$ " + tval)
-    # ax01.set_xlabel(r"$x$")
-    
-    # it = -1
-    # tval = repr(float(t[it])).zfill(3)
-    # ax02.plot(x, uSol[it, :], "-b")
-    # ax02.set_title(r"$t =$ " + tval)
-    # ax02.set_xlabel(r"$x$")
-    # ax02.set_xticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    # plt.savefig("linear_adv_rec_frames.png")
-    # plt.close()
-
+    if plotfile is not None:
+        # initial condition: the first line after the header (it has no "Time step" line, so it is not in uSol)
+        uSol_initial = np.array(lines[0].split(), dtype=float)[0::2]
+        fig, (ax1) = plt.subplots(1, 1, figsize=(5, 5))
+        ax1.plot(x, uSol_initial, color = 'r', linestyle = '--', label = "initial solution")
+        ax1.plot(x, uSol[-1, :], color = 'b', linestyle = '-', label = "final solution")
+        ax1.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
+        ax1.text(0.3, 1.8, "u-component", fontsize=15)
+        ax1.grid(True)
+        plt.savefig(plotfile)
+        plt.close()
+        print("plot saved as:", plotfile)
+        sys.exit(0)
 
 ## ------------------ Extract Reference Solution at Final Time Step -----------------------
 def read_ref_solution(filename):
@@ -215,27 +174,14 @@ elif pulseP01:
 elmaxu = 0.0 
 elmaxv = 0.0 
 elmaxuv = 0.0 
-
-L1erru = 0.0 
-L1errv = 0.0 
-L1erruv = 0.0 
   
 # uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP05.txt")
 elmaxu = np.max(np.abs(uSol_ref - uSol_lastStep))
 elmaxv = np.max(np.abs(vSol_ref - vSol_lastStep))
 elmaxuv = np.max(np.abs(uvSol_ref - fullSol_lastStep))
 
-L1erru = dx*(np.sum(np.abs(uSol_ref - uSol_lastStep)))
-L1errv = dx*(np.sum(np.abs(vSol_ref - vSol_lastStep)))
-L1erruv = dx*(np.sum(np.abs(uvSol_ref - fullSol_lastStep)))
-
-
 print("Lmax error using reference solution for u = %.4e" %elmaxu)
 print("Lmax error using reference solution for v = %.4e" %elmaxv)
 print("Lmax error using reference solution for uv = %.4e" %elmaxuv)
-
-print("L1 error using reference solution for u = %.4e" %L1erru)
-print("L1 error using reference solution for v = %.4e" %L1errv)
-print("L1 error using reference solution for uv = %.4e" %L1erruv)
 
 ##### end of script #####

@@ -42,3 +42,12 @@ install(TARGETS ${target_ref} DESTINATION ${demonstration_bin})
 
 #   request installation of the extra files in the overall "bin" folder
 install(FILES ${extras} DESTINATION ${demonstration_bin})
+
+#   run scripts (adaptive stats, fixed stats, efficiency plots, reference solution plots) installed in the overall "bin" folder
+set(scripts
+    linear_adv_rec_adaptive_stats.sh
+    linear_adv_rec_fixed_stats.sh
+    linear_adv_rec_efficiency_plots.sh
+    linear_adv_rec_refSol_plots.sh)
+
+install(PROGRAMS ${scripts} DESTINATION ${demonstration_bin})

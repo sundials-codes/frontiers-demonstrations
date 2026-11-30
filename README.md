@@ -65,9 +65,11 @@ We recommend that users follow the posted instructions for installing SUNDIALS.
 ```bash
 mkdir deps/sundials/build
 cd deps/sundials/build
-cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DSUNDIALS_ENABLE_MPI=ON -DSUNDIALS_INDEX_SIZE=32 ..
+cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DENABLE_MPI=ON -DSUNDIALS_INDEX_SIZE=32 ..
 make -j install
 ```
+
+To make the step size history plots of the hyperbolic relaxation example (Fig. 12 of the paper), SUNDIALS must also be built with logging enabled, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the `cmake` command above. This is not needed for any other result.
 
 Instructions for building SUNDIALS with additional options [may be found here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html).
 
@@ -146,7 +148,7 @@ If SUNDIALS was installed using the submodule-based instructions above, then the
   make -j install
 ```
 
-The executables, together with the Python test and plotting scripts and `run-all-examples.sh`, are always installed into the `bin` directory at the top level of this repository. After changing a source file, running `make -j install` again from the build directory recompiles and reinstalls.
+The executables, together with the Python test and plotting scripts, `run-all-examples.sh` and the `.sh` run scripts of each example, are always installed into the `bin` directory at the top level of this repository. After changing a source file, running `make -j install` again from the build directory recompiles and reinstalls.
 
 
 ### IMEX SSP Butcher Tables
@@ -168,71 +170,112 @@ Because the coefficients come from this header, the five methods do not need to 
 
 ## Running the Examples
 
-All tests are run from the `bin` directory. If the Python packages were installed in a virtual environment, activate it first.
+All scripts are run from the `bin` directory. If the Python packages were installed in a virtual environment, activate it first. Run the `.sh` scripts with `./` or `bash` (not with `python3`).
 
-To run all examples, use the bash script `run-all-examples.sh` (run it with `./` or `bash`, not with `python3`):
+There are two ways to run the examples:
+
+1. **Run all examples** with one script (`run-all-examples.sh`).
+2. **Run individual examples**, and choose what to regenerate (fixed runs, adaptive runs, efficiency plots, other plots).
+
+### The `statistics` folder
+
+The `statistics` folder (at the top level, next to `bin`) already contains the Excel files with the results used in the paper:
+
+* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx`
+* `statistics/population` - `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, `bisection_final_brackets.xlsx`, `bisection_ssp_final_brackets.xlsx`
+* `statistics/hyperbolic-relaxation` - `hyperbolic_relaxation_stats_fixed.xlsx`, `hyperbolic_relaxation_stats_adaptive.xlsx`
+
+The efficiency plots can be made from these files without running any example (see the `*_efficiency_plots.sh` scripts below). You can also regenerate these files: every script that regenerates Excel files copies them into `statistics`, **overwriting the files there**.
+
+### Option 1: run all examples
 
 ```bash
   cd frontiers-demonstrations/bin
   ./run-all-examples.sh
 ```
 
-This runs, in order: the linear advection-reaction example, the population density example, and the hyperbolic relaxation example. For each example the reference solutions are generated first, followed by the test runs.
+For each example (linear advection-reaction, population density, hyperbolic relaxation) this script:
 
-The examples can also be run individually. In each case the reference solution script must be run before the test script:
+* generates the reference solutions,
+* runs all fixed and adaptive tests and writes the Excel files,
+* makes the efficiency plots and the other plots in the paper,
+* copies all Excel files into `statistics`, **overwriting the files there**.
+
+Running all examples takes several hours, mostly because of the hyperbolic relaxation example: the problem is stiff, so its fixed step runs only complete for step sizes below 1e-6, which means several time steps. The step size history plots of the hyperbolic relaxation example need SUNDIALS logging (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler) below); if logging is not enabled, that step is skipped with a message and the script continues.
+
+### Option 2: run individual examples
+
+Each example has its own `.sh` scripts. The scripts for the fixed and adaptive runs:
+
+* generate the reference solutions only if they are not already in `bin` (so after running the fixed runs, the adaptive runs reuse the same reference solutions, and vice versa; delete the reference solution files from `bin` to generate them again),
+* run only that run type, and copy its Excel file(s) into `statistics`, overwriting only those files.
+
+The `*_efficiency_plots.sh` script of each example makes the efficiency plots from the fixed **and** adaptive Excel files in `statistics`, i.e., the provided files, or the ones you regenerated. For example, if you regenerate only the adaptive runs, the plots use your new adaptive file and the provided fixed file.
+
+A typical sequence for one example is (any step can be skipped):
 
 ```bash
   cd frontiers-demonstrations/bin
-
-  # linear advection-reaction
-  python3 runtests_linear_adv_rec_refSol.py
-  python3 runtests_linear_adv_rec.py
-
-  # population density
-  python3 runtests_population_refSol.py
-  python3 runtests_population.py uncheckedSMOOTH
-  python3 runtests_population.py ssp
-
-  # hyperbolic relaxation
-  python3 runtests_hyperbolic_relaxation_refSol.py
-  python3 runtests_hyperbolic_relaxation.py
+  ./linear_adv_rec_fixed_stats.sh        # optional: regenerate the fixed runs
+  ./linear_adv_rec_adaptive_stats.sh     # optional: regenerate the adaptive runs
+  ./linear_adv_rec_efficiency_plots.sh   # efficiency plots from the Excel files in statistics
 ```
 
-The population test script has two modes, which must be run in this order:
+All plots are saved in `bin`. Figure numbers refer to the paper on embedded IMEX SSP methods.
 
-* `uncheckedSMOOTH` - runs each method and produces the final-time plots used to choose the smoothness tolerances `TAU`.
+#### Linear advection-reaction
 
-* `ssp` - reads the output of the `uncheckedSMOOTH` run and classifies each run using the `TAU` values set in `runtests_population.py`.
+| Script | What it does |
+|--------|--------------|
+| `linear_adv_rec_fixed_stats.sh` | fixed step runs, writes `linear_adv_rec_stats_fixed.xlsx` |
+| `linear_adv_rec_adaptive_stats.sh` | adaptive runs, writes `linear_adv_rec_stats_adaptive.xlsx` |
+| `linear_adv_rec_efficiency_plots.sh` | efficiency plots (Fig. 7): `<x>_erroruv_LAR_<sigma>.png` |
+| `linear_adv_rec_refSol_plots.sh` | u-component of the reference solution at the initial and final time for sigma = 0.1 and 0.02 (Fig. 6): `linear-advection-reaction-u-ref-sol-sigma-p1.png`, `linear-advection-reaction-u-ref-sol-sigma-p02.png` |
 
-The mode is given as a command-line argument; without an argument, the value of `MODE` set in `runtests_population.py` is used. `run-all-examples.sh` runs both modes one after the other, using the `TAU` values currently set in `runtests_population.py`.
+#### Population density
 
-The output files (Excel files and plots) are written to the directory from which the scripts are run.
+| Script | What it does |
+|--------|--------------|
+| `population_fixed_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the fixed runs only; writes `population_ssp_runs_with_bisection_fixed.xlsx` |
+| `population_adaptive_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the adaptive runs only; writes `population_ssp_runs_with_bisection_adaptive.xlsx` |
+| `population_efficiency_plots.sh` | efficiency plots (Fig. 9): `<x>_error_population_<d>.png` |
+| `population_finalSoln_plots.sh` | final-time solution of SSP423 with fixed steps for d = 0.02 (dt = 0.6665, 0.8246) and d = 0.04 (dt = 0.6249, 0.8911) (Fig. 8): `finalSoln_<d>_fixed_SSP423_<dt>.png` |
 
+Notes:
 
-### Precomputed Statistics
+* The population test has two modes that must be run in this order: `uncheckedSMOOTH` runs every method, finds the largest step size or tolerance with a nonnegative solution (search and bisection), and saves the final-time plot of each run in `finalSoln_plots/` (used to choose the smoothness tolerances `TAU`); `ssp` uses the `TAU` values set in `runtests_population.py` to find the largest ssp-smooth step size or tolerance.
+* The fixed and adaptive scripts always run `uncheckedSMOOTH` for both run types, so they also copy `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx` and `bisection_final_brackets.xlsx` into `statistics`. In `bisection_ssp_final_brackets.xlsx`, only the rows of the run type that was rerun are replaced.
 
-The `statistics` directory contains the Excel files with the statistics produced by the test scripts for each example, so that the results can be examined, and the plots regenerated, without rerunning the examples and their reference solutions:
+#### Hyperbolic relaxation (compressible Euler)
 
-* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx` and `linear_adv_rec_stats_adaptive.xlsx`, produced by `runtests_linear_adv_rec.py`.
+| Script | What it does |
+|--------|--------------|
+| `hyperbolic_relaxation_fixed_stats.sh` | fixed step runs, writes `hyperbolic_relaxation_stats_fixed.xlsx` |
+| `hyperbolic_relaxation_adaptive_stats.sh` | adaptive runs, writes `hyperbolic_relaxation_stats_adaptive.xlsx` |
+| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots (Fig. 11): `<x>_<error>_hyperbolic.png` |
+| `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution (Fig. 10): `hyperbolic_relaxation_final_<variable>.png` |
+| `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17 (Fig. 12): `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
 
-* `statistics/population` - `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, and `bisection_final_brackets.xlsx`, produced by `runtests_population.py uncheckedSMOOTH`; and `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, and `bisection_ssp_final_brackets.xlsx`, produced by `runtests_population.py ssp`.
+**Logging (needed only for the step size history plots, Fig. 12):** SUNDIALS must be built with logging level 3 (info) or higher, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the SUNDIALS `cmake` command (see [SUNDIALS](#sundials) above), and this repository must then be rebuilt. With a lower level, the log file `sun.log` is not written and the plots cannot be made. The plots are made with `log_example.py` (installed in `bin`), which uses the `suntools` Python package from the SUNDIALS source in `deps/sundials/tools`; if your SUNDIALS source is elsewhere, run the script as `SUNTOOLS_DIR=<path-to-sundials>/tools ./hyperbolic_relaxation_stepsize_plots.sh`.
 
-* `statistics/hyperbolic-relaxation` - `hyperbolic_relaxation_stats_fixed.xlsx` and `hyperbolic_relaxation_stats_adaptive.xlsx`, produced by `runtests_hyperbolic_relaxation.py`.
+### Running the Python scripts directly
 
-These files have the same names as the files written by the test scripts.
+The `.sh` scripts call the following Python scripts, which can also be run directly from `bin`. Without an option, `runtests_linear_adv_rec.py` and `runtests_hyperbolic_relaxation.py` run everything (fixed runs, adaptive runs and efficiency plots), and `python3 runtests_population.py ssp` runs `ssp` for both run types and makes the efficiency plots.
 
-To regenerate the plots of an example from these files:
+```bash
+  # reference solutions (run before the test scripts)
+  python3 runtests_linear_adv_rec_refSol.py
+  python3 runtests_population_refSol.py
+  python3 runtests_hyperbolic_relaxation_refSol.py
 
-1. Copy the Excel files of the example from `statistics` into the directory from which the test script is run, e.g., `bin`.
+  # test scripts
+  python3 runtests_linear_adv_rec.py [adaptive | fixed | plots]
+  python3 runtests_population.py uncheckedSMOOTH
+  python3 runtests_population.py ssp [adaptive | fixed]
+  python3 runtests_population.py plots
+  python3 runtests_hyperbolic_relaxation.py [adaptive | fixed | plots]
+```
 
-2. In the test script, comment out the lines that run the tests and write the Excel files, so that only the plotting part is executed:
+`plots` only makes the efficiency plots from the Excel files in `bin`. When run directly, the Python scripts read and write files in `bin` only; copying the Excel files to and from `statistics` is done by the `.sh` scripts.
 
-   * `runtests_linear_adv_rec.py` - from the line `# run tests and collect results as pandas data frames (one for fixed, one for adaptive)` to the line `RunStatsAdaptiveDf.to_excel(fnameAdaptive + '.xlsx', index=False)`.
-
-   * `runtests_hyperbolic_relaxation.py` - from the line `# run tests and collect results as pandas data frames (one for fixed, one for adaptive)` to the line `RunStatsAdaptiveDf.to_excel(fnameAdaptive + '.xlsx', index=False)`.
-
-   * `runtests_population.py` - in the `ssp` section, from the line `runs = pd.read_excel("population_runs_with_bisection.xlsx").to_dict('records')` to the line `pd.DataFrame.from_records(final_rows).to_excel("bisection_ssp_final_brackets.xlsx", index=False)`.
-
-3. Run the test script, e.g., `python3 runtests_linear_adv_rec.py`, `python3 runtests_hyperbolic_relaxation.py`, or `python3 runtests_population.py ssp`. The reference solution scripts do not need to be run.
-
-The final-time solution plots produced by `runtests_population.py uncheckedSMOOTH` cannot be regenerated from the Excel files, since they require the solutions from running the example.
+The reference solution files are large (several GB in total). They are generated once and reused by the scripts.

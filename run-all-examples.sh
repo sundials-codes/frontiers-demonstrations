@@ -1,5 +1,8 @@
 #!/bin/bash
-# This script generates all results for examples.
+# This script generates all results for examples: for each example, the reference solutions, the stats for the fixed
+# and adaptive runs (excel files), the efficiency plots and the other plots in the paper.
+# The excel files are copied into the statistics folder, overwriting the files there.
+cd "$(dirname "$0")"
 
 echo -e "Generating stats for the linear advection reaction example. \n"
 
@@ -8,6 +11,13 @@ python3 runtests_linear_adv_rec_refSol.py
 
 echo -e "Generating all stats and saving in an excel file as well as plots.\n"
 python3 runtests_linear_adv_rec.py
+
+echo -e "Copying the excel files to statistics/linear-advection-reaction. \n"
+mkdir -p ../statistics/linear-advection-reaction
+cp linear_adv_rec_stats_fixed.xlsx linear_adv_rec_stats_adaptive.xlsx ../statistics/linear-advection-reaction/
+
+echo -e "Plotting the reference solution for sigma = 0.1 and sigma = 0.02. \n"
+bash linear_adv_rec_refSol_plots.sh
 
 echo -e "Run tests for the linear advection-reaction example completed!\n"
 
@@ -24,6 +34,15 @@ python3 runtests_population.py uncheckedSMOOTH
 echo -e "  Step 2: MODE = ssp (uses the TAU values set in runtests_population.py). \n"
 python3 runtests_population.py ssp
 
+echo -e "Copying the excel files to statistics/population. \n"
+mkdir -p ../statistics/population
+cp population_runs_with_bisection.xlsx bisection_initial_brackets.xlsx bisection_final_brackets.xlsx \
+   population_ssp_runs_with_bisection_fixed.xlsx population_ssp_runs_with_bisection_adaptive.xlsx \
+   bisection_ssp_final_brackets.xlsx ../statistics/population/
+
+echo -e "Plotting the final-time solution of SSP423 (fixed time steps). \n"
+bash population_finalSoln_plots.sh
+
 echo -e "Run tests for the population density example completed!\n"
 
 # ----------------------------------------------------------------------------
@@ -34,5 +53,15 @@ python3 runtests_hyperbolic_relaxation_refSol.py
 
 echo -e "Generating all stats and saving in an excel file as well as plots. \n"
 python3 runtests_hyperbolic_relaxation.py
+
+echo -e "Copying the excel files to statistics/hyperbolic-relaxation. \n"
+mkdir -p ../statistics/hyperbolic-relaxation
+cp hyperbolic_relaxation_stats_fixed.xlsx hyperbolic_relaxation_stats_adaptive.xlsx ../statistics/hyperbolic-relaxation/
+
+echo -e "Plotting the final-time solution of SSP423 (adaptive, rtol = 1e-8). \n"
+bash hyperbolic_relaxation_finalSoln_plots.sh
+
+echo -e "Plotting the step size history of SSP423 (needs SUNDIALS logging level 3 or higher). \n"
+bash hyperbolic_relaxation_stepsize_plots.sh
 
 echo -e "Run tests for the hyperbolic relaxation example completed!\n"

@@ -5,6 +5,8 @@
 # ReadME: This scripts runs the different imex schemes with different sigma values, 
 #         using either adaptive or fixed time stepping, for the linear advection-reaction test problem.
 #         The stats for the fixed runs and the adaptive runs are stored in two separate excel files.
+#         Optional argument: "adaptive" (adaptive runs only), "fixed" (fixed runs only) or "plots" (efficiency plots only,
+#         from the two excel files). With no argument, everything is run.
 #-------------------------------------------------------------------------------------------------------------------------------------
 
 # imports
@@ -39,8 +41,7 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
     stats = {'Runtype': modetype,'ReturnCode': 0, 'IMEX_method': solver['name'], 'runVal': runV, 
              'k1': k1Val, 'k2': k2Val, 'sigma': pulseVal, 'Steps': 0,'StepAttempts': 0, 
              'ErrTestFails': 0, 'Implicit_solves': 0, 'Explicit_RHS': 0, 'Implicit_RHS': 0, 
-             'erroru': 0.0, 'errorv': 0.0, 'erroruv': 0.0, 'l1erru': 0.0, 'l1errv': 0.0, 
-             'l1erruv': 0.0, 'avg_dt':0.0, 'runtime':0.0}
+             'erroru': 0.0, 'errorv': 0.0, 'erroruv': 0.0, 'avg_dt':0.0, 'runtime':0.0}
 
     if (modetype == "adaptive"):
         runcommand = "%s  --rtol %e  --k1 %e  --k2 %e  --sigma %e" % (solver['exe'], runV, k1Val, k2Val, pulseVal)
@@ -70,9 +71,6 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
         stats['erroru']          = 0
         stats['errorv']          = 0
         stats['erroruv']         = 0
-        stats['l1erru']          = 0
-        stats['l1errv']          = 0
-        stats['l1erruv']         = 0
         stats['Steps']           = 0
         stats['StepAttempts']    = 0
         stats['ErrTestFails']    = 0
@@ -219,15 +217,6 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
         ssp_result = subprocess.run(shlex.split(sspcommand), stdout=subprocess.PIPE)   
         ssp_stdout_lines = ssp_result.stdout.decode('utf-8').splitlines()
 
-        ## uncomment the following lines if you want to plot the time evolution for each method, each sigma, each rtol or dt
-        ## uncomment the corresponding lines in plot_linear_adv_rec.py to save the frames as png files
-        # new_name_frames= f"linear_adv_rec_frames_{modetype}_{solver['name']}_{runV}_{pulseName}.png"
-        # if os.path.exists("linear_adv_rec_frames.png"):
-        #     os.rename("linear_adv_rec_frames.png", new_name_frames)
-        #     print(f"linear_adv_rec frames plot file saved as: {new_name_frames}")
-        # else:
-        #     print("Warning: linear_adv_rec_frames.png not found.")
-
         for line in ssp_stdout_lines:
             txt = line.split()
             if (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("u" in txt)):
@@ -237,19 +226,12 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
             elif (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("uv" in txt)):
                 stats['erroruv'] = float(line.split('=')[-1].strip())
 
-            if (("L1" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("u" in txt)):
-                stats['l1erru'] = float(line.split('=')[-1].strip())
-            elif (("L1" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("v" in txt)):
-                stats['l1errv'] = float(line.split('=')[-1].strip())
-            elif (("L1" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("uv" in txt)):
-                stats['l1erruv'] = float(line.split('=')[-1].strip())
-
             # ignore errors greater than 10   
-            if (stats['erroru'] > 10.0 or stats['l1erru'] > 10.0 or isnan(stats['erroru']) or isnan(stats['l1erru'])):
+            if (stats['erroru'] > 10.0 or isnan(stats['erroru'])):
                 stats['ReturnCode'] = 1
-            elif (stats['errorv'] > 10.0 or stats['l1errv'] > 10.0 or isnan(stats['errorv']) or isnan(stats['l1errv'])):
+            elif (stats['errorv'] > 10.0 or isnan(stats['errorv'])):
                 stats['ReturnCode'] = 1
-            elif (stats['erroruv'] > 10.0 or stats['l1erruv'] > 10.0 or isnan(stats['erroruv']) or isnan(stats['l1erruv'])):
+            elif (stats['erroruv'] > 10.0 or isnan(stats['erroruv'])):
                 stats['ReturnCode'] = 1
         
     return stats
@@ -289,31 +271,47 @@ fnameAdaptive = 'linear_adv_rec_stats_adaptive'
 RunStatsFixed    = []
 RunStatsAdaptive = []
 
-for runvalue in adaptive_params:
-    for k1_val in k1values:
-        for pulse_name, pulse_val in pulse_steepness.items():
-            for solver_adapt in solvertype:
-                adaptive_stat= runtest(solver_adapt, "adaptive", runvalue, k1_val, pulse_val, pulse_name, showcommand=True, sspcommand=True)
-                RunStatsAdaptive.append(adaptive_stat)
+# what to run: "all" (default), "adaptive", "fixed" or "plots"
+RUN = "all"
+if len(sys.argv) > 1:
+    RUN = sys.argv[1]
+if RUN not in ("all", "adaptive", "fixed", "plots"):
+    sys.exit("Error: the argument must be \"adaptive\", \"fixed\" or \"plots\".")
 
-for runvalue in fixed_params:
-    for k1_val in k1values:
-        for pulse_name, pulse_val in pulse_steepness.items():
-            for solver_fixed in solvertype:
-                fixed_stat = runtest(solver_fixed, "fixed", runvalue, k1_val, pulse_val, pulse_name, showcommand=True, sspcommand=True)
-                RunStatsFixed.append(fixed_stat)
+if RUN in ("all", "adaptive"):
+    for runvalue in adaptive_params:
+        for k1_val in k1values:
+            for pulse_name, pulse_val in pulse_steepness.items():
+                for solver_adapt in solvertype:
+                    adaptive_stat= runtest(solver_adapt, "adaptive", runvalue, k1_val, pulse_val, pulse_name, showcommand=True, sspcommand=True)
+                    RunStatsAdaptive.append(adaptive_stat)
 
-RunStatsFixedDf    = pd.DataFrame.from_records(RunStatsFixed)
-RunStatsAdaptiveDf = pd.DataFrame.from_records(RunStatsAdaptive)
+if RUN in ("all", "fixed"):
+    for runvalue in fixed_params:
+        for k1_val in k1values:
+            for pulse_name, pulse_val in pulse_steepness.items():
+                for solver_fixed in solvertype:
+                    fixed_stat = runtest(solver_fixed, "fixed", runvalue, k1_val, pulse_val, pulse_name, showcommand=True, sspcommand=True)
+                    RunStatsFixed.append(fixed_stat)
 
-# save each dataframe as a separate Excel file
-print("RunStatsFixedDf object:")
-print(RunStatsFixedDf)
-print("RunStatsAdaptiveDf object:")
-print(RunStatsAdaptiveDf)
-print("Saving as Excel")
-RunStatsFixedDf.to_excel(fnameFixed + '.xlsx', index=False)
-RunStatsAdaptiveDf.to_excel(fnameAdaptive + '.xlsx', index=False)
+if RUN != "plots":
+    RunStatsFixedDf    = pd.DataFrame.from_records(RunStatsFixed)
+    RunStatsAdaptiveDf = pd.DataFrame.from_records(RunStatsAdaptive)
+
+    # save each dataframe as a separate Excel file
+    print("RunStatsFixedDf object:")
+    print(RunStatsFixedDf)
+    print("RunStatsAdaptiveDf object:")
+    print(RunStatsAdaptiveDf)
+    print("Saving as Excel")
+    if RUN in ("all", "fixed"):
+        RunStatsFixedDf.to_excel(fnameFixed + '.xlsx', index=False)
+    if RUN in ("all", "adaptive"):
+        RunStatsAdaptiveDf.to_excel(fnameAdaptive + '.xlsx', index=False)
+
+# the adaptive-only and fixed-only runs stop here (no plots)
+if RUN in ("adaptive", "fixed"):
+    sys.exit(0)
 
 # ===============================================================================================================================
 #  Generate plots to test the efficiency and accuracy of the IMEX SSP methods

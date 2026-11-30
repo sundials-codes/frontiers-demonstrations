@@ -18,6 +18,15 @@ from matplotlib.gridspec import GridSpec
 # data file name
 datafile = "hyperbolic_relaxation.out"
 
+# optional argument: solution file, e.g.
+#   python3 plot_hyperbolic_relaxation.py hyperbolic_relaxation.out
+# saves the plots of density, velocity, pressure and internal energy difference at the final time, together with
+# the reference solution. With no argument (as used by runtests_hyperbolic_relaxation.py), no plots are made.
+makeplots = False
+if len(sys.argv) > 1:
+    datafile = sys.argv[1]
+    makeplots = True
+
 # return with an error if the file does not exist
 if not os.path.isfile(datafile):
     msg = "Error: file " + datafile + " does not exist"
@@ -69,22 +78,6 @@ with open(datafile, "r") as file:
         et[ix] = last_line_run_data.pop(0)
 
 print("last time read =", t, " tf should be 0.08")
-# largeDev_xgrid = [] #contains grid values were largest derivative occurs
-# largeDev_time  = [] #contains the time step corresponding to the largest derivative value
-# for it in range(ndata):
-#     largeDev      = 0.0 #largest derivative value
-#     largeDev_xloc = 0   # spatial grid location of the largest derivative
-#     for ix in range(nx-1):
-#         max_derv = abs(rho[it, ix+1] - rho[it, ix])/dx
-#         if (max_derv > largeDev):
-#             largeDev      = max_derv
-#             largeDev_xloc = ix
-#         timeV = it
-#         #end
-#     #end
-#     largeDev_xgrid.append(float(x[largeDev_xloc]))
-#     largeDev_time.append(float(t[timeV]))
-# #end
 
 # solution at the final time step
 przdata = np.zeros((nx), dtype=float) #pressure
@@ -187,63 +180,25 @@ else:
     print("Lmax energy error using reference solution = %e" %elmax_et)
     print("Lmax pressure error using reference solution = %e" %elmax_prz)
 
+# plots at the final time (only when a solution file is given, see above)
+if makeplots:
+    nx_ref = len(refLastSoln_rho)
+    x_ref = xl + np.arange(nx_ref) * (xr - xl) / nx_ref
 
-##### end of script #####
+    plots = [
+        (rhodata, refLastSoln_rho, r'Density ($\rho$)',      "hyperbolic_relaxation_final_density.png",  False),
+        (veldata, refLastSoln_vel, r'velocity ($u$)',        "hyperbolic_relaxation_final_velocity.png", False),
+        (przdata, refLastSoln_prz, r'pressure ($p$)',        "hyperbolic_relaxation_final_pressure.png", False),
+        (etdiff,  refLastSoln_et,  r'energy ($e - e_{eq}$)', "hyperbolic_relaxation_final_energy.png",   True)]
 
-
-## -------------------- plot solution overlaid with reference solution: solution at final time step -----------------------
-# nx_ref = len(refLastSoln_rho) 
-# x_ref = xl + np.arange(nx_ref) * (xr - xl) / nx_ref
-# fig, ax = plt.subplots(2, 2, figsize=(10, 7), constrained_layout=True)
-# fig.get_layout_engine().set(w_pad=0.2, h_pad=0.1, wspace=0.25, hspace=0.1)
-# # plot density
-# ax[0, 0].plot(x, rhodata, linestyle='-', label='computed', color='blue', linewidth=2)
-# ax[0, 0].plot(x_ref, refLastSoln_rho, linestyle='--',label='reference', color='red', linewidth=2)
-# # ax[0, 0].set_xlabel('x', fontsize=10)
-# ax[0, 0].set_ylabel(r'Density ($\rho$)', fontsize=12)
-# # ax[0, 0].legend()
-
-# # plot velocity
-# ax[0, 1].plot(x, veldata, linestyle='-', label='computed', color='blue', linewidth=2)
-# ax[0, 1].plot(x_ref, refLastSoln_vel, linestyle='--',label='reference', color='red', linewidth=2)
-# # ax[0, 1].set_xlabel('x', fontsize=10)
-# ax[0, 1].set_ylabel(r'velocity ($\mu$)', fontsize=12)
-# # ax[0, 1].legend()
-
-# # plot pressure
-# ax[1, 0].plot(x, przdata, linestyle='-', label='computed', color='blue', linewidth=2)
-# ax[1, 0].plot(x_ref, refLastSoln_prz, linestyle='--',label='reference', color='red', linewidth=2)
-# ax[1, 0].set_xlabel('x', fontsize=12)
-# ax[1, 0].set_ylabel(r'pressure ($p$)', fontsize=12)
-# # ax[1, 0].legend()
-
-# # plot internal energy difference
-# ax[1, 1].plot(x, etdiff, linestyle='-', label='computed', color='blue', linewidth=2)
-# ax[1, 1].plot(x_ref, refLastSoln_et, linestyle='--',label='reference', color='red', linewidth=2)
-# ax[1, 1].set_xlabel('x', fontsize=12)
-# ax[1, 1].set_ylabel(r'energy ($e - e_{eq}$)', fontsize=12)
-# ax[1, 1].legend()
-
-# # plt.show()
-# plt.savefig("hyperbolic_relaxation_final_time_solution.png")
-# # plt.close()
-
-nx_ref = len(refLastSoln_rho)
-x_ref = xl + np.arange(nx_ref) * (xr - xl) / nx_ref
-
-plots = [
-    (rhodata, refLastSoln_rho, r'Density ($\rho$)',      "hyperbolic_relaxation_final_density.png",  False),
-    (veldata, refLastSoln_vel, r'velocity ($u$)',        "hyperbolic_relaxation_final_velocity.png", False),
-    (przdata, refLastSoln_prz, r'pressure ($p$)',        "hyperbolic_relaxation_final_pressure.png", False),
-    (etdiff,  refLastSoln_et,  r'energy ($e - e_{eq}$)', "hyperbolic_relaxation_final_energy.png",   True)]
-
-for comp, ref, ylabel, fname, show_legend in plots:
-    fig, ax = plt.subplots(figsize=(5, 3.5), constrained_layout=True)
-    ax.plot(x, comp, linestyle='-', label='computed', color='blue', linewidth=2)
-    ax.plot(x_ref, ref, linestyle='--', label='reference', color='red', linewidth=2)
-    ax.set_xlabel('x', fontsize=12)
-    ax.set_ylabel(ylabel, fontsize=12)
-    if show_legend:
-        ax.legend()
-    fig.savefig(fname)
-    plt.close(fig)
+    for comp, ref, ylabel, fname, show_legend in plots:
+        fig, ax = plt.subplots(figsize=(5, 3.5), constrained_layout=True)
+        ax.plot(x, comp, linestyle='-', label='computed', color='blue', linewidth=2)
+        ax.plot(x_ref, ref, linestyle='--', label='reference', color='red', linewidth=2)
+        ax.set_xlabel('x', fontsize=12)
+        ax.set_ylabel(ylabel, fontsize=12)
+        if show_legend:
+            ax.legend()
+        fig.savefig(fname)
+        plt.close(fig)
+        print("plot saved as:", fname)

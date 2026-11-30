@@ -42,3 +42,12 @@ install(TARGETS ${target_ref} DESTINATION ${demonstration_bin})
 
 #   request installation of the extra files in the overall "bin" folder
 install(FILES ${extras} DESTINATION ${demonstration_bin})
+
+#   run scripts (adaptive stats, fixed stats, efficiency plots, final-time solution plots) installed in the overall "bin" folder
+set(scripts
+    population_adaptive_stats.sh
+    population_fixed_stats.sh
+    population_efficiency_plots.sh
+    population_finalSoln_plots.sh)
+
+install(PROGRAMS ${scripts} DESTINATION ${demonstration_bin})

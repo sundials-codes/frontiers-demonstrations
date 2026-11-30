@@ -15,6 +15,8 @@ import matplotlib.pyplot as plt
 outfile  = sys.argv[1] if len(sys.argv) > 1 else "populationModel_frames.png"
 negsteps = sys.argv[2] if len(sys.argv) > 2 else "not counted"
 label    = sys.argv[3] if len(sys.argv) > 3 else ""
+# optional fourth argument "notitle": save the plot without a title (as in the paper, used by population_finalSoln_plots.sh)
+notitle  = len(sys.argv) > 4 and sys.argv[4] == "notitle"
 
 # data file name
 datafile = "population.txt"
@@ -98,9 +100,10 @@ print("Relative difference of first derivative = %.10e" % rel_diff)
 if outfile.lower() != "none":
     fig, ax = plt.subplots()
     ax.plot(x, pSol_lastStep)
-    ax.set_title(f"{label}\n"
-                 f"D = {lmax_pSol_xi:.4f},  D_ref = {dref:.4f},  |D_ref - D|/D_ref = {100*rel_diff:.3f}%,  "
-                 f"negative steps = {negsteps}", fontsize=9)
+    if not notitle:
+        ax.set_title(f"{label}\n"
+                     f"D = {lmax_pSol_xi:.4f},  D_ref = {dref:.4f},  |D_ref - D|/D_ref = {100*rel_diff:.3f}%,  "
+                     f"negative steps = {negsteps}", fontsize=9)
     fig.savefig(outfile)
     plt.close(fig)
 

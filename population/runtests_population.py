@@ -32,6 +32,13 @@
 #         bisection_ssp_final_brackets.xlsx         the final ssp bracket (two rows per case)
 #         <x>_error_population_<kname>.png      efficiency plots: for each case, the ssp runs from the finest value
 #                                                   up to (not including) the first non-ssp run
+#       An optional second argument runs only the fixed or only the adaptive runs, e.g.  python3 runtests_population.py ssp adaptive
+#       Only the excel file of that run type is written, the rows of the other run type in bisection_ssp_final_brackets.xlsx
+#       are kept, and no efficiency plots are made.
+#
+#   MODE = "plots"
+#       Only makes the efficiency plots from population_ssp_runs_with_bisection_fixed.xlsx and
+#       population_ssp_runs_with_bisection_adaptive.xlsx (no runs).
 #-------------------------------------------------------------------------------------------------------------------------------------
 
 # imports
@@ -51,6 +58,13 @@ MODE = "uncheckedSMOOTH"        # "uncheckedSMOOTH" (run first to determine TAU 
 # (with no argument, the value set above is used)
 if len(sys.argv) > 1:
     MODE = sys.argv[1]
+
+# run types for MODE = "ssp": both by default, or only the one given as the second argument ("fixed" or "adaptive")
+SSP_RUNTYPES = ['fixed', 'adaptive']
+if len(sys.argv) > 2:
+    if sys.argv[2] not in ('fixed', 'adaptive'):
+        sys.exit("Error: the second argument must be \"fixed\" or \"adaptive\".")
+    SSP_RUNTYPES = [sys.argv[2]]
 
 # smoothness tolerance: the final profile is smooth if |D_ref - D| / D_ref <= tau
 # set these after inspecting the final-time plots by running uncheckedSMOOTH
@@ -353,7 +367,7 @@ elif MODE == "ssp":
 
     out_rows, final_rows = [], []
     for k_name, k_val in diff_coef.items():
-        for runtype in ['fixed', 'adaptive']:
+        for runtype in SSP_RUNTYPES:
             for solver in solvertype:
                 case_rows = sorted([r for r in runs if r['IMEX_method'] == solver['name'] and r['diff_coef'] == k_val
                                     and r['Runtype'] == runtype], key=lambda r: r['runVal'])
@@ -375,9 +389,28 @@ elif MODE == "ssp":
                 out_rows += sorted(case_rows, key=lambda r: r['runVal'])
 
     out_df = pd.DataFrame.from_records(out_rows)
-    out_df[out_df['Runtype'] == 'fixed'].to_excel("population_ssp_runs_with_bisection_fixed.xlsx", index=False)
-    out_df[out_df['Runtype'] == 'adaptive'].to_excel("population_ssp_runs_with_bisection_adaptive.xlsx", index=False)
-    pd.DataFrame.from_records(final_rows).to_excel("bisection_ssp_final_brackets.xlsx", index=False)
+    if 'fixed' in SSP_RUNTYPES:
+        out_df[out_df['Runtype'] == 'fixed'].to_excel("population_ssp_runs_with_bisection_fixed.xlsx", index=False)
+    if 'adaptive' in SSP_RUNTYPES:
+        out_df[out_df['Runtype'] == 'adaptive'].to_excel("population_ssp_runs_with_bisection_adaptive.xlsx", index=False)
+    final_df = pd.DataFrame.from_records(final_rows)
+    if len(SSP_RUNTYPES) == 1 and os.path.exists("bisection_ssp_final_brackets.xlsx"):
+        # only one run type was run: keep the rows of the other run type from the existing file
+        old_df   = pd.read_excel("bisection_ssp_final_brackets.xlsx")
+        final_df = pd.concat([old_df[old_df['Runtype'] != SSP_RUNTYPES[0]], final_df], ignore_index=True)
+        k_order  = {v: i for i, v in enumerate(diff_coef.values())}
+        rt_order = {'fixed': 0, 'adaptive': 1}
+        final_df['_order'] = 2 * final_df['diff_coef'].map(k_order) + final_df['Runtype'].map(rt_order)
+        final_df = final_df.sort_values('_order', kind='stable').drop(columns='_order')
+    final_df.to_excel("bisection_ssp_final_brackets.xlsx", index=False)
+
+elif MODE != "plots":
+    sys.exit("Error: MODE must be \"uncheckedSMOOTH\", \"ssp\" or \"plots\".")
+
+## ===================================================================================================================================
+## Efficiency plots: made at the end of MODE = "ssp" (when both run types are run), or alone with MODE = "plots"
+## ===================================================================================================================================
+if MODE == "plots" or (MODE == "ssp" and len(SSP_RUNTYPES) == 2):
 
     # ===============================================================================================================================
     #  Efficiency plots: for each method, the ssp runs from the finest value up to (not including) the first non-ssp run
@@ -442,6 +475,3 @@ elif MODE == "ssp":
                     ax.set_ylim(bottom=5e-10)
                 plt.savefig(f"{x_filename}_{y_filename}_population_{k_name}.png", bbox_inches="tight")
                 plt.close(fig)
-
-else:
-    sys.exit("Error: MODE must be \"uncheckedSMOOTH\" or \"ssp\".")

@@ -10,7 +10,8 @@ set(source_ref hyperbolic_relaxation_refSol.cpp)
 set(extras 
     plot_hyperbolic_relaxation.py
     runtests_hyperbolic_relaxation.py
-    runtests_hyperbolic_relaxation_refSol.py)
+    runtests_hyperbolic_relaxation_refSol.py
+    log_example.py)
 
 #   set the target name
 set(target_main hyperbolic_relaxation)
@@ -38,3 +39,13 @@ install(TARGETS ${target_ref} DESTINATION ${demonstration_bin})
 
 #   request installation of the extra files in the overall "bin" folder
 install(FILES ${extras} DESTINATION ${demonstration_bin})
+
+#   run scripts (adaptive stats, fixed stats, efficiency plots, final-time solution plots, step size history plots) installed in the overall "bin" folder
+set(scripts
+    hyperbolic_relaxation_adaptive_stats.sh
+    hyperbolic_relaxation_fixed_stats.sh
+    hyperbolic_relaxation_efficiency_plots.sh
+    hyperbolic_relaxation_finalSoln_plots.sh
+    hyperbolic_relaxation_stepsize_plots.sh)
+
+install(PROGRAMS ${scripts} DESTINATION ${demonstration_bin})
