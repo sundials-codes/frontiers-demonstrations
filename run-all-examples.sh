@@ -61,7 +61,11 @@ cp hyperbolic_relaxation_stats_fixed.xlsx hyperbolic_relaxation_stats_adaptive.x
 echo -e "Plotting the final-time solution of SSP423 (adaptive, rtol = 1e-8). \n"
 bash hyperbolic_relaxation_finalSoln_plots.sh
 
-echo -e "Plotting the step size history of SSP423 (needs SUNDIALS logging level 3 or higher). \n"
-bash hyperbolic_relaxation_stepsize_plots.sh
+echo -e "Plotting the step size history of SSP423 (needs hyperbolic_relaxation_logging). \n"
+if [ -x hyperbolic_relaxation_logging ]; then
+  bash hyperbolic_relaxation_stepsize_plots.sh
+else
+  echo -e "Skipping the step size history plots: hyperbolic_relaxation_logging not found in bin (see the README). \n"
+fi
 
 echo -e "Run tests for the hyperbolic relaxation example completed!\n"

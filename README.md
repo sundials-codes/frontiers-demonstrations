@@ -57,16 +57,30 @@ We recommend that users follow the posted instructions for installing SUNDIALS.
 
 #### SUNDIALS
 
-[The SUNDIALS build instructions are linked here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html#building-and-installing-with-cmake).  Note that of the many SUNDIALS build options, this repository requires only a minimal serial SUNDIALS build.  The following steps can be used to build SUNDIALS using this minimal configuration:
+[The SUNDIALS build instructions are linked here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html#building-and-installing-with-cmake).  Note that of the many SUNDIALS build options, this repository requires only a minimal serial SUNDIALS build.
+
+SUNDIALS is installed twice:
+
+* **without logging**, used for all runs, including those whose run times are reported;
+* **with logging** (`-DSUNDIALS_LOGGING_LEVEL=3`), used only for the step size history plots of the hyperbolic relaxation example (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler)). Logging slows SUNDIALS down, so this install must not be used for timing runs.
+
+From the top-level directory of this repository, the following steps build both installs:
 
 ```bash
 mkdir deps/sundials/build
 cd deps/sundials/build
 cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DSUNDIALS_INDEX_SIZE=32 ..
 make -j install
+cd ../../..
+
+mkdir deps/sundials/build-logging
+cd deps/sundials/build-logging
+cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install-logging -DSUNDIALS_INDEX_SIZE=32 -DSUNDIALS_LOGGING_LEVEL=3 ..
+make -j install
+cd ../../..
 ```
 
-To make the step size history plots of the hyperbolic relaxation example, add `-DSUNDIALS_LOGGING_LEVEL=3` to the `cmake` command above (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler)).
+If you do not need the step size history plots, the second install can be skipped.
 
 Instructions for building SUNDIALS with additional options [may be found here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html).
 
@@ -136,16 +150,27 @@ Like most CMake-based projects, in-source builds are not permitted, so the code 
 
 where `[sundials-path]` is the path to the top-level folder containing the SUNDIALS installation.
 
-If SUNDIALS was installed using the submodule-based instructions above, then the following commands should be sufficient to install the executables into a new `frontiers-demonstrations/bin` directory:
+What is built depends on the logging level of that SUNDIALS installation (CMake prints which case applies):
+
+* **without logging** (level 2 or lower): all executables, the Python test and plotting scripts, `run-all-examples.sh` and the `.sh` run scripts of each example;
+* **with logging** (level 3 or higher): only `hyperbolic_relaxation_logging`, which is used for the step size history plots.
+
+This repository is therefore built twice, once against each SUNDIALS installation, in separate build directories. If SUNDIALS was installed using the submodule-based instructions above, then the following commands install everything into a new `frontiers-demonstrations/bin` directory:
 
 ```bash
   mkdir frontiers-demonstrations/build
   cd frontiers-demonstrations/build
   cmake -DSUNDIALS_ROOT=../deps/sundials-install ..
   make -j install
+  cd ../..
+
+  mkdir frontiers-demonstrations/build-logging
+  cd frontiers-demonstrations/build-logging
+  cmake -DSUNDIALS_ROOT=../deps/sundials-install-logging ..
+  make -j install
 ```
 
-The executables, together with the Python test and plotting scripts, `run-all-examples.sh` and the `.sh` run scripts of each example, are always installed into the `bin` directory at the top level of this repository. After changing a source file, running `make -j install` again from the build directory recompiles and reinstalls.
+Both builds always install into the `bin` directory at the top level of this repository. After changing a source file, running `make -j install` again from each build directory recompiles and reinstalls.
 
 
 ### IMEX SSP Butcher Tables
@@ -198,7 +223,7 @@ For each example (linear advection-reaction, population density, hyperbolic rela
 * makes the efficiency plots and the other plots in the paper,
 * copies all Excel files into `statistics`, **overwriting the files there**.
 
-Running all examples takes several hours, mostly because of the hyperbolic relaxation example: the problem is stiff, so its fixed step runs only complete for step sizes below 1e-6, which means several time steps. The step size history plots of the hyperbolic relaxation example need SUNDIALS logging (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler) below); if logging is not enabled, that step is skipped with a message and the script continues.
+Running all examples takes several hours, mostly because of the hyperbolic relaxation example: the problem is stiff, so its fixed step runs only complete for step sizes below 1e-6, which means several time steps. The step size history plots of the hyperbolic relaxation example need `hyperbolic_relaxation_logging` (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler) below); if it was not built, that step is skipped with a message and the script continues.
 
 ### Option 2: run individual examples
 
@@ -253,7 +278,7 @@ Notes:
 | `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution: `hyperbolic_relaxation_final_<variable>.png` |
 | `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17: `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
 
-**Logging (needed only for the step size history plots):** SUNDIALS must be built with logging level 3 (info) or higher, by adding `-DSUNDIALS_LOGGING_LEVEL=3` to the SUNDIALS `cmake` command (see [SUNDIALS](#sundials) above), and this repository must then be rebuilt. With a lower level, the log file `sun.log` is not written and the plots cannot be made. The plots are made with `log_example.py` (installed in `bin`), which uses the `suntools` Python package from the SUNDIALS source in `deps/sundials/tools`; if your SUNDIALS source is elsewhere, run the script as `SUNTOOLS_DIR=<path-to-sundials>/tools ./hyperbolic_relaxation_stepsize_plots.sh`.
+**Logging (needed only for the step size history plots):** these plots are made with `hyperbolic_relaxation_logging`, which is built only when this repository is built against a SUNDIALS installation with logging level 3 (info) or higher (see [SUNDIALS](#sundials) and [Building](#building) above). All other runs, including the timing runs, use `hyperbolic_relaxation`, built against the SUNDIALS installation without logging. The plots are made with `log_example.py` (installed in `bin`), which uses the `suntools` Python package from the SUNDIALS source in `deps/sundials/tools`; if your SUNDIALS source is elsewhere, run the script as `SUNTOOLS_DIR=<path-to-sundials>/tools ./hyperbolic_relaxation_stepsize_plots.sh`.
 
 ### Running the Python scripts directly
 

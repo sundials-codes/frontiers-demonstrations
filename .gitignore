@@ -33,6 +33,7 @@
 
 # Build folder
 build
+build-logging
 
 # Installed 'bin' folder
 bin
@@ -42,6 +43,7 @@ bin
 
 # Submodule builds
 deps/sundials-install
+deps/sundials-install-logging
 
 # Python virtual environment
 .venv

@@ -1,6 +1,16 @@
 ###
 # Hyperbolic Relaxation problem
 
+#   with a logging SUNDIALS install (see the top-level CMakeLists.txt), build
+#   only hyperbolic_relaxation_logging, used for the step size history plots
+if(SUNDIALS_LOGGING_BUILD)
+  add_executable(hyperbolic_relaxation_logging hyperbolic_relaxation.cpp)
+  target_link_libraries(hyperbolic_relaxation_logging PRIVATE
+    SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector)
+  install(TARGETS hyperbolic_relaxation_logging DESTINATION ${demonstration_bin})
+  return()
+endif()
+
 #   source files
 set(source_main hyperbolic_relaxation.cpp)
 
@@ -30,7 +40,7 @@ target_include_directories(${target_ref} PRIVATE)
 target_link_libraries(${target_main} PRIVATE
   SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector)
 
-  target_link_libraries(${target_ref} PRIVATE
+target_link_libraries(${target_ref} PRIVATE
   SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector)
 
 #   request installation of the target into the overall "bin" folder

@@ -6,10 +6,9 @@
 # Uses log_example.py from this repository (installed in bin) and the suntools package from SUNDIALS
 # (default: deps/sundials/tools; set SUNTOOLS_DIR to use another SUNDIALS tools folder).
 #
-# NOTE: these plots need SUNDIALS logging level 3 (info) or higher. Build SUNDIALS with
-#   cmake ... -DSUNDIALS_LOGGING_LEVEL=3 ...
-# then rebuild this repository. With a lower level (e.g. 2 = errors and warnings only), sun.log is not written
-# and the step size history plots cannot be made.
+# NOTE: these plots need hyperbolic_relaxation_logging, which is built only when this repository is built
+# against a SUNDIALS install with logging level 3 (info) or higher (see the README). The timing runs use
+# hyperbolic_relaxation, built against a SUNDIALS install without logging.
 set -e
 cd "$(dirname "$0")"
 
@@ -19,13 +18,20 @@ if [ ! -d "$SUNTOOLS_DIR/suntools" ]; then
   exit 1
 fi
 
+if [ ! -x hyperbolic_relaxation_logging ]; then
+  echo "Error: hyperbolic_relaxation_logging not found in bin. Build this repository against a SUNDIALS install"
+  echo "       with -DSUNDIALS_LOGGING_LEVEL=3 (see the README)."
+  exit 1
+fi
+
 # run SSP423 with the SUNDIALS logger writing to sun.log
 rm -f sun.log
-echo "Running: SUNLOGGER_INFO_FILENAME=sun.log ./hyperbolic_relaxation --dirk_table ARKODE_SSP_ESDIRK_4_2_3 --erk_table ARKODE_SSP_ERK_4_2_3 --rtol 1e-8 --output 2"
-SUNLOGGER_INFO_FILENAME=sun.log ./hyperbolic_relaxation --dirk_table ARKODE_SSP_ESDIRK_4_2_3 --erk_table ARKODE_SSP_ERK_4_2_3 --rtol 1e-8 --output 2 > /dev/null
+echo "Running: SUNLOGGER_INFO_FILENAME=sun.log ./hyperbolic_relaxation_logging --dirk_table ARKODE_SSP_ESDIRK_4_2_3 --erk_table ARKODE_SSP_ERK_4_2_3 --rtol 1e-8 --output 2"
+SUNLOGGER_INFO_FILENAME=sun.log ./hyperbolic_relaxation_logging --dirk_table ARKODE_SSP_ESDIRK_4_2_3 --erk_table ARKODE_SSP_ERK_4_2_3 --rtol 1e-8 --output 2 > /dev/null
 
 if [ ! -s sun.log ]; then
-  echo "Error: sun.log was not written. SUNDIALS must be built with -DSUNDIALS_LOGGING_LEVEL=3 (or higher)."
+  echo "Error: sun.log was not written. hyperbolic_relaxation_logging must be built against a SUNDIALS install"
+  echo "       with -DSUNDIALS_LOGGING_LEVEL=3 (or higher)."
   exit 1
 fi
 
