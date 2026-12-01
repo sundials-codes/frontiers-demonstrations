@@ -18,11 +18,11 @@ To obtain the code, clone this repository with Git:
   git clone https://github.com/sundials-codes/frontiers-demonstrations.git
 ```
 
-The results in the paper on embedded IMEX SSP methods were generated with the `embedded-ssp-imex` branch of this repository. To reproduce them, switch to that branch after cloning:
+The results in the paper on embedded IMEX SSP methods were generated with the `embedded-imex-ssp` branch of this repository. To reproduce them, switch to that branch after cloning:
 
 ```bash
   cd frontiers-demonstrations
-  git checkout embedded-ssp-imex
+  git checkout embedded-imex-ssp
 ```
 
 
@@ -33,9 +33,6 @@ To compile the codes in this repository you will need:
 * [CMake](https://cmake.org) 3.20 or newer (both for SUNDIALS and for this repository)
 
 * C compiler (C99 standard) and C++ compiler (C++17 standard)
-
-* an MPI library e.g., [OpenMPI](https://www.open-mpi.org/), [MPICH](https://www.mpich.org/), etc.
-
 
 The codes in this repository depend on one external library:
 
@@ -60,12 +57,12 @@ We recommend that users follow the posted instructions for installing SUNDIALS.
 
 #### SUNDIALS
 
-[The SUNDIALS build instructions are linked here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html#building-and-installing-with-cmake).  Note that of the many SUNDIALS build options, this repository requires only a minimal SUNDIALS build with MPI.  The following steps can be used to build SUNDIALS using this minimal configuration:
+[The SUNDIALS build instructions are linked here](https://sundials.readthedocs.io/en/latest/sundials/Install_link.html#building-and-installing-with-cmake).  Note that of the many SUNDIALS build options, this repository requires only a minimal serial SUNDIALS build.  The following steps can be used to build SUNDIALS using this minimal configuration:
 
 ```bash
 mkdir deps/sundials/build
 cd deps/sundials/build
-cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DENABLE_MPI=ON -DSUNDIALS_INDEX_SIZE=32 ..
+cmake -DCMAKE_INSTALL_PREFIX=../../sundials-install -DSUNDIALS_INDEX_SIZE=32 ..
 make -j install
 ```
 
@@ -101,13 +98,13 @@ source .venv/bin/activate
 
 Once the necessary dependencies have been installed, the following CMake variables can be used to configure the build for this repository:
 
-* `CMAKE_C_COMPILER` - the C compiler to use e.g., `mpicc`. If not set, CMake will attempt to automatically detect the C compiler.
+* `CMAKE_C_COMPILER` - the C compiler to use e.g., `gcc`. If not set, CMake will attempt to automatically detect the C compiler.
 
 * `CMAKE_C_FLAGS` - the C compiler flags to use e.g., `-g -O2`.
 
 * `CMAKE_C_STANDARD` - the C standard to use, defaults to `99`.
 
-* `CMAKE_CXX_COMPILER` - the C++ compiler to use e.g., `mpicxx`. If not set,
+* `CMAKE_CXX_COMPILER` - the C++ compiler to use e.g., `g++`. If not set,
   CMake will attempt to automatically detect the C++ compiler.
 
 * `CMAKE_CXX_FLAGS` - the C++ flags to use e.g., `-g -O2`.
@@ -181,7 +178,7 @@ There are two ways to run the examples:
 
 The `statistics` folder (at the top level) already contains the Excel files with the results used in the paper:
 
-* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx` (sigma = 0.1 and 0.02). The files `linear_adv_rec_stats_fixed_all_sigmas.xlsx` and `linear_adv_rec_stats_adaptive_all_sigmas.xlsx` keep earlier results for sigma = 0.1, 0.05, 0.02 and 0.01; they are not used or changed by the scripts.
+* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx` (sigma = 0.1 and 0.02).
 * `statistics/population` - `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, `bisection_final_brackets.xlsx`, `bisection_ssp_final_brackets.xlsx`
 * `statistics/hyperbolic-relaxation` - `hyperbolic_relaxation_stats_fixed.xlsx`, `hyperbolic_relaxation_stats_adaptive.xlsx`
 

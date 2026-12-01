@@ -64,12 +64,6 @@ if(USE_CUDA)
   set(CMAKE_CUDA_STANDARD ${CMAKE_CXX_STANDARD})
 endif()
 
-# ----
-# MPI
-# ----
-
-find_package(MPI REQUIRED)
-
 # ---------
 # SUNDIALS
 # ---------
@@ -84,6 +78,13 @@ find_package(SUNDIALS REQUIRED
   "${SUNDIALS_ROOT}")
 
 message(STATUS "Found SUNDIALS: ${SUNDIALS_DIR}")
+
+# Add the SUNDIALS library folder to the rpath of the installed executables.
+# CMAKE_INSTALL_RPATH_USE_LINK_PATH skips folders inside the project, so it
+# misses a SUNDIALS installed in deps/sundials-install. SUNDIALS_DIR is
+# <prefix>/lib/cmake/sundials (or lib64), so the library folder is two levels up.
+get_filename_component(SUNDIALS_LIBRARY_DIR "${SUNDIALS_DIR}/../.." ABSOLUTE)
+list(APPEND CMAKE_INSTALL_RPATH "${SUNDIALS_LIBRARY_DIR}")
 
 # ----------------------------------------------------------------------------
 # IMEX SSP Butcher tables

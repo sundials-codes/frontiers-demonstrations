@@ -28,10 +28,10 @@ target_include_directories(${target_ref} PRIVATE)
 
 #   set the include libraries to link against
 target_link_libraries(${target_main} PRIVATE
-  SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector MPI::MPI_CXX)
+  SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector)
 
   target_link_libraries(${target_ref} PRIVATE
-  SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector MPI::MPI_CXX)
+  SUNDIALS::arkode SUNDIALS::nvecserial SUNDIALS::nvecmanyvector)
 
 #   request installation of the target into the overall "bin" folder
 install(TARGETS ${target_main} DESTINATION ${demonstration_bin})
