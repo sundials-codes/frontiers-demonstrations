@@ -4,7 +4,7 @@
 #   hyperbolic_relaxation_final_density.png, hyperbolic_relaxation_final_velocity.png,
 #   hyperbolic_relaxation_final_pressure.png, hyperbolic_relaxation_final_energy.png
 # The reference solution is generated first if it is not in bin.
-set -e
+set -eo pipefail
 cd "$(dirname "$0")"
 
 if [ ! -f hyperbolic_relaxation_reference_solution.out ]; then
@@ -15,10 +15,14 @@ fi
 # same run options as runtests_hyperbolic_relaxation.py
 SSP423="./hyperbolic_relaxation --dirk_table ARKODE_SSP_ESDIRK_4_2_3 --erk_table ARKODE_SSP_ERK_4_2_3 --output 2"
 
-rm -f hyperbolic_relaxation.out
+# hyperbolic_relaxation prints the name of its solution file, which is kept in bin
 echo "Running: $SSP423 --rtol 1.000000e-08"
-$SSP423 --rtol 1.000000e-08 > /dev/null
+OUTFILE=$($SSP423 --rtol 1.000000e-08 | sed -n 's/^Solution output file: //p')
+if [ -z "$OUTFILE" ]; then
+  echo "Error: hyperbolic_relaxation did not report its solution file."
+  exit 1
+fi
 
 echo -e "Plotting the final-time solution with the reference solution. \n"
-python3 plot_hyperbolic_relaxation.py hyperbolic_relaxation.out
+python3 plot_hyperbolic_relaxation.py "$OUTFILE" --plots
 echo -e "Final-time solution plots for SSP423 completed!\n"

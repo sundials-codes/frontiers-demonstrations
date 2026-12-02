@@ -455,10 +455,24 @@ static int OpenOutput(EulerData& udata, ARKODEParameters& uopts)
   // Open output stream and output problem information
   if (uopts.output >= 2)
   {
-    // Open output stream
+    // Open output stream. The file name includes the method and the time step
+    // control (fixed step size or relative tolerance), so that runs with different
+    // options can run at the same time in the same folder. The name is printed for
+    // the run scripts.
     std::stringstream fname;
-    fname << "hyperbolic_relaxation.out";
+    fname << std::defaultfloat
+          << std::setprecision(std::numeric_limits<sunrealtype>::digits10)
+          << "hyperbolic_relaxation_" << uopts.dirk_table;
+    if (uopts.fixed_h > ZERO) { fname << "_h_" << uopts.fixed_h; }
+    else { fname << "_rtol_" << uopts.rtol; }
+    fname << ".out";
     uopts.uout.open(fname.str());
+    if (!uopts.uout.is_open())
+    {
+      std::cerr << "Error: cannot open " << fname.str() << std::endl;
+      return 1;
+    }
+    std::cout << "Solution output file: " << fname.str() << std::endl;
 
     uopts.uout << std::scientific;
     uopts.uout << std::setprecision(std::numeric_limits<sunrealtype>::digits10);

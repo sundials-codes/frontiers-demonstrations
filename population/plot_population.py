@@ -11,16 +11,21 @@ import sys, os
 import numpy as np          
 import matplotlib.pyplot as plt
 
-# optional arguments (passed by runtests_population.py)
-outfile  = sys.argv[1] if len(sys.argv) > 1 else "populationModel_frames.png"
-negsteps = sys.argv[2] if len(sys.argv) > 2 else "not counted"
-label    = sys.argv[3] if len(sys.argv) > 3 else ""
-# optional fourth argument "notitle": save the plot without a title and without using the reference solution
+# arguments: the solution file written by population (required), then optionally (passed by runtests_population.py)
+# the plot file name ("none": no plot), the number of time steps with negative values and the plot label
+if len(sys.argv) < 2:
+    sys.exit("Usage: python3 plot_population.py <solution file> [plot file] [negative steps] [label] [notitle]")
+datafile = sys.argv[1]
+outfile  = sys.argv[2] if len(sys.argv) > 2 else "populationModel_frames.png"
+negsteps = sys.argv[3] if len(sys.argv) > 3 else "not counted"
+label    = sys.argv[4] if len(sys.argv) > 4 else ""
+# optional fifth argument "notitle": save the plot without a title and without using the reference solution
 # (as in the paper, used by population_finalSoln_plots.sh)
-notitle  = len(sys.argv) > 4 and sys.argv[4] == "notitle"
+notitle  = len(sys.argv) > 5 and sys.argv[5] == "notitle"
 
-# data file name
-datafile = "population.txt"
+# return with an error if the file does not exist
+if not os.path.isfile(datafile):
+    sys.exit("Error: file " + datafile + " does not exist")
 
 # read solution file, storing each line as a string in a list
 with open(datafile, "r") as file:
@@ -84,7 +89,7 @@ def read_ref_solution(filename):
                 last_line = line
     return np.array(last_line.split(), dtype=float)
 
-# reference solution for the diffusion coefficient in population.txt
+# reference solution for the diffusion coefficient in the solution file
 # (not needed for a plot without a title, "notitle", so it is skipped there)
 if not notitle:
     ref_files = {0.0: "referenceSoln_population_diffk0.txt",

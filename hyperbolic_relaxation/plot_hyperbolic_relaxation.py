@@ -10,22 +10,22 @@ import shutil
 import subprocess
 import shlex
 import sys, os
+import argparse
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 
-# data file name
-datafile = "hyperbolic_relaxation.out"
-
-# optional argument: solution file, e.g.
-#   python3 plot_hyperbolic_relaxation.py hyperbolic_relaxation.out
-# saves the plots of density, velocity, pressure and internal energy difference at the final time, together with
-# the reference solution. With no argument (as used by runtests_hyperbolic_relaxation.py), no plots are made.
-makeplots = False
-if len(sys.argv) > 1:
-    datafile = sys.argv[1]
-    makeplots = True
+# arguments: the solution file (prints the errors at the final time, as used by runtests_hyperbolic_relaxation.py),
+# and optionally --plots to also save the plots of density, velocity, pressure and internal energy difference at the
+# final time, together with the reference solution, e.g.
+#   python3 plot_hyperbolic_relaxation.py hyperbolic_relaxation_<run>.out --plots
+parser = argparse.ArgumentParser(description="Errors and plots of a hyperbolic relaxation solution file")
+parser.add_argument("datafile", help="solution file written by hyperbolic_relaxation")
+parser.add_argument("--plots", action="store_true", help="also save the final-time plots")
+args = parser.parse_args()
+datafile  = args.datafile
+makeplots = args.plots
 
 # return with an error if the file does not exist
 if not os.path.isfile(datafile):
@@ -180,7 +180,7 @@ else:
     print("Lmax energy error using reference solution = %e" %elmax_et)
     print("Lmax pressure error using reference solution = %e" %elmax_prz)
 
-# plots at the final time (only when a solution file is given, see above)
+# plots at the final time (only with --plots, see above)
 if makeplots:
     nx_ref = len(refLastSoln_rho)
     x_ref = xl + np.arange(nx_ref) * (xr - xl) / nx_ref

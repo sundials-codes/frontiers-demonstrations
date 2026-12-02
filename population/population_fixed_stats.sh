@@ -4,6 +4,7 @@
 #   1. reference solutions (only if not already in bin)
 #   2. MODE = uncheckedSMOOTH (fixed and adaptive runs, bisection and final-time plots)
 #   3. MODE = ssp for the fixed runs only (no efficiency plots)
+# Optional: --threads N (default 1), the number of cases run at the same time (use 1 for meaningful runtimes).
 # Run population_efficiency_plots.sh afterwards to make the efficiency plots.
 set -e
 cd "$(dirname "$0")"
@@ -19,7 +20,7 @@ else
 fi
 
 echo -e "Step 1: MODE = uncheckedSMOOTH (bisection runs and final-time plots). \n"
-python3 runtests_population.py uncheckedSMOOTH
+python3 runtests_population.py uncheckedSMOOTH "$@"
 
 # the adaptive rows of bisection_ssp_final_brackets.xlsx are taken from statistics/population
 if [ -f "$STATS_DIR/bisection_ssp_final_brackets.xlsx" ]; then
@@ -27,7 +28,7 @@ if [ -f "$STATS_DIR/bisection_ssp_final_brackets.xlsx" ]; then
 fi
 
 echo -e "Step 2: MODE = ssp, fixed runs only (uses the TAU values set in runtests_population.py). \n"
-python3 runtests_population.py ssp fixed
+python3 runtests_population.py ssp fixed "$@"
 
 mkdir -p "$STATS_DIR"
 cp population_runs_with_bisection.xlsx bisection_initial_brackets.xlsx bisection_final_brackets.xlsx \

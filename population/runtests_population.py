@@ -40,6 +40,10 @@
 #       Only makes the efficiency plots from population_ssp_runs_with_bisection_fixed.xlsx and
 #       population_ssp_runs_with_bisection_adaptive.xlsx (no runs). Optional further arguments select the diffusion
 #       coefficients to plot, e.g.  python3 runtests_population.py plots diffk02 diffk04  (default: all).
+#
+#   Optional "--threads N" (default 1): number of cases (method, diffusion coefficient, run type) run at the same time;
+#   the runs of one case, including its bisection, are run one after another. The runtimes (used in the runtime
+#   efficiency plots) are only meaningful with one thread, since runs at the same time compete for resources.
 #-------------------------------------------------------------------------------------------------------------------------------------
 
 # imports
@@ -49,6 +53,8 @@ import time
 import shlex
 import shutil
 import sys, os
+import argparse
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import matplotlib.pyplot as plt
 from math import log10, floor
@@ -57,20 +63,28 @@ from math import log10, floor
 MODE = "uncheckedSMOOTH"        # "uncheckedSMOOTH" (run first to determine TAU values) or "ssp" (run second, after setting TAU)
 # MODE may also be given on the command line, e.g.  python3 runtests_population.py ssp
 # (with no argument, the value set above is used)
-if len(sys.argv) > 1:
-    MODE = sys.argv[1]
+parser = argparse.ArgumentParser(description="Population density runs, bisection and efficiency plots")
+parser.add_argument("mode", nargs="?", default=MODE, help="uncheckedSMOOTH, ssp or plots")
+parser.add_argument("extra", nargs="*", help="ssp: fixed or adaptive; plots: diffusion coefficient names")
+parser.add_argument("--threads", type=int, default=1,
+                    help="number of cases run at the same time (default 1; use 1 for meaningful runtimes)")
+args = parser.parse_args()
+MODE    = args.mode
+THREADS = args.threads
+if THREADS < 1:
+    sys.exit("Error: --threads must be at least 1.")
 
 # run types for MODE = "ssp": both by default, or only the one given as the second argument ("fixed" or "adaptive")
 # diffusion coefficients for MODE = "plots": all by default, or the names given as further arguments (e.g. diffk02 diffk04)
 SSP_RUNTYPES = ['fixed', 'adaptive']
 PLOT_KNAMES  = None
 if MODE == "plots":
-    if len(sys.argv) > 2:
-        PLOT_KNAMES = sys.argv[2:]
-elif len(sys.argv) > 2:
-    if sys.argv[2] not in ('fixed', 'adaptive'):
+    if len(args.extra) > 0:
+        PLOT_KNAMES = args.extra
+elif len(args.extra) > 0:
+    if len(args.extra) > 1 or args.extra[0] not in ('fixed', 'adaptive'):
         sys.exit("Error: the second argument must be \"fixed\" or \"adaptive\".")
-    SSP_RUNTYPES = [sys.argv[2]]
+    SSP_RUNTYPES = [args.extra[0]]
 
 # smoothness tolerance: the final profile is smooth if |D_ref - D| / D_ref <= tau
 # set these after inspecting the final-time plots by running uncheckedSMOOTH
@@ -116,10 +130,6 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
     elif (modetype == "fixed"):
         runcommand = " %s   --fixed_h %e   --k %e" % (solver['exe'], runV, kVal)
 
-    # remove any old output so a failed run cannot reuse it
-    if os.path.exists("population.txt"):
-        os.remove("population.txt")
-
     start_time = time.time()
     result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     end_time = time.time()
@@ -129,89 +139,105 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
     stdout_lines = result.stdout.decode('utf-8').splitlines()
     stderr_lines = result.stderr.decode('utf-8').splitlines()
 
-    # SUNDIALS failure: "SUNDIALS_ERROR", "test failed repeatedly" or a nonzero return code
-    sundials_failed = (result.returncode != 0)
-    for line in stderr_lines:
-        if ("SUNDIALS_ERROR" in line) or ("test failed repeatedly" in line) or ("Solver failure" in line):
-            sundials_failed = True
-
-    if sundials_failed:
-        if (modetype == "adaptive"):
-            print("SUNDIALS failed for  %s  --rtol %e --k %e" % (solver['exe'], runV, kVal))
-        elif (modetype == "fixed"):
-            print("SUNDIALS failed for %s  --fixed_h %e --k %e" % (solver['exe'], runV, kVal))
-        stats['ReturnCode']   = 1
-        stats['runtime']      = 0
-        return stats
-
-    print("Running: " + runcommand + " SUCCESS")
+    # the executable prints the name of its output file (the mesh file has the same suffix);
+    # both are removed at the end of this function (they can be large)
+    solfile = None
     for line in stdout_lines:
-        txt = line.split()
-        if ("Steps" in txt):
-            stats['Steps'] = int(txt[2])
-        elif (("Step" in txt) and ("attempts" in txt)):
-            stats['StepAttempts'] = int(txt[3])
-        elif (("Error" in txt) and ("fails" in txt)):
-            stats['ErrTestFails'] = float(txt[4])
-        elif (("Explicit" in txt) and ("RHS" in txt)):
-            stats['Explicit_RHS'] = int(txt[5])
-        elif (("Implicit" in txt) and ("RHS" in txt)):
-            stats['Implicit_RHS'] = int(txt[5])
+        if line.startswith("Solution output file:"):
+            solfile = line.split(':', 1)[1].strip()
+    outfiles = [solfile, solfile.replace("population_", "population_mesh_", 1)] if solfile else []
 
-    # number of time steps at which the model has negative values
-    sum_negLines = 0
-    for line in stdout_lines:
-        if ("Model has a negative" in line):
-            sum_negLines += 1
-    stats['Negative_model'] = sum_negLines
-    if stats['StepAttempts'] > 0:
-        stats['avg_dt'] = (FINAL_TIME - 0.0) / stats['StepAttempts']
+    try:
+        # SUNDIALS failure: "SUNDIALS_ERROR", "test failed repeatedly", a nonzero return code or no output file
+        sundials_failed = (result.returncode != 0) or (solfile is None)
+        for line in stderr_lines:
+            if ("SUNDIALS_ERROR" in line) or ("test failed repeatedly" in line) or ("Solver failure" in line):
+                sundials_failed = True
 
-    # number of stages at which the model has negative values
-    sum_negStages = 0
-    for line in stdout_lines:
-        if ("Stage has a negative" in line):
-            sum_negStages += 1
-    stats['Negative_stages'] = sum_negStages
+        if sundials_failed:
+            if (modetype == "adaptive"):
+                print("SUNDIALS failed for  %s  --rtol %e --k %e" % (solver['exe'], runV, kVal))
+            elif (modetype == "fixed"):
+                print("SUNDIALS failed for %s  --fixed_h %e --k %e" % (solver['exe'], runV, kVal))
+            stats['ReturnCode']   = 1
+            stats['runtime']      = 0
+            return stats
 
-    # number of implicit solves for each method
-    solves_per_step = {'SSP212': 2, 'SSP312': 3, 'SSPL312': 3, 'SSP423': 3, 'SSP923': 4}
-    stats['Implicit_solves'] = solves_per_step.get(solver['name'], 0) * stats['StepAttempts']
+        print("Running: " + runcommand + " SUCCESS")
+        for line in stdout_lines:
+            txt = line.split()
+            if ("Steps" in txt):
+                stats['Steps'] = int(txt[2])
+            elif (("Step" in txt) and ("attempts" in txt)):
+                stats['StepAttempts'] = int(txt[3])
+            elif (("Error" in txt) and ("fails" in txt)):
+                stats['ErrTestFails'] = float(txt[4])
+            elif (("Explicit" in txt) and ("RHS" in txt)):
+                stats['Explicit_RHS'] = int(txt[5])
+            elif (("Implicit" in txt) and ("RHS" in txt)):
+                stats['Implicit_RHS'] = int(txt[5])
 
-    # D, D_ref, error and final-time plot
-    if plotfile is not None:
-        os.makedirs(os.path.dirname(plotfile), exist_ok=True)
-    label = f"{solver['name']}  {kName}  {modetype}  {'rtol' if modetype == 'adaptive' else 'dt'} = {fmt_val(runV)}"
-    plotcommand = [sys.executable, PLOT_SCRIPT, plotfile if plotfile else "none",
-                   str(stats['Negative_model']), label]
-    plot_result = subprocess.run(plotcommand, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    plot_lines = plot_result.stdout.decode('utf-8').splitlines()
-    if plot_result.returncode != 0:
-        stats['ReturnCode'] = 1
+        # number of time steps at which the model has negative values
+        sum_negLines = 0
+        for line in stdout_lines:
+            if ("Model has a negative" in line):
+                sum_negLines += 1
+        stats['Negative_model'] = sum_negLines
+        if stats['StepAttempts'] > 0:
+            stats['avg_dt'] = (FINAL_TIME - 0.0) / stats['StepAttempts']
+
+        # number of stages at which the model has negative values
+        sum_negStages = 0
+        for line in stdout_lines:
+            if ("Stage has a negative" in line):
+                sum_negStages += 1
+        stats['Negative_stages'] = sum_negStages
+
+        # number of implicit solves for each method
+        solves_per_step = {'SSP212': 2, 'SSP312': 3, 'SSPL312': 3, 'SSP423': 3, 'SSP923': 4}
+        stats['Implicit_solves'] = solves_per_step.get(solver['name'], 0) * stats['StepAttempts']
+
+        # D, D_ref, error and final-time plot
+        if plotfile is not None:
+            os.makedirs(os.path.dirname(plotfile), exist_ok=True)
+        label = f"{solver['name']}  {kName}  {modetype}  {'rtol' if modetype == 'adaptive' else 'dt'} = {fmt_val(runV)}"
+        plotcommand = [sys.executable, PLOT_SCRIPT, solfile, plotfile if plotfile else "none",
+                       str(stats['Negative_model']), label]
+        plot_result = subprocess.run(plotcommand, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        plot_lines = plot_result.stdout.decode('utf-8').splitlines()
+        if plot_result.returncode != 0:
+            print("Error computation FAILED for: " + runcommand)
+            print(plot_result.stderr.decode('utf-8'))
+            stats['ReturnCode'] = 1
+            return stats
+
+        for line in plot_lines:
+            if line.startswith("last time read"):
+                stats['FinalTime'] = float(line.split('=')[-1].strip())
+            elif line.startswith("Lmax of first derivative"):
+                stats['lmax_1dev'] = float(line.split('=')[-1].strip())
+            elif line.startswith("Lmax error using reference"):
+                stats['error'] = float(line.split('=')[-1].strip())
+            elif line.startswith("Reference first-derivative max"):
+                stats['lmax_1dev_ref'] = float(line.split('=')[-1].strip())
+            elif line.startswith("Relative difference of first derivative"):
+                stats['rel_diff_1dev'] = float(line.split('=')[-1].strip())   # |D_ref - D| / D_ref
+
+        # the run must reach the final time (in population.cpp the time loop only stops early if there is a SUNDIALS failure)
+        if abs(stats['FinalTime'] - FINAL_TIME) > 1e-8:
+            stats['ReturnCode']   = 1
+            return stats
+
+        # ignore errors greater than 10
+        if stats['error'] > 10.0:
+            stats['ReturnCode'] = 1
+
         return stats
+    finally:
+        for f in outfiles:
+            if os.path.exists(f):
+                os.remove(f)
 
-    for line in plot_lines:
-        if line.startswith("last time read"):
-            stats['FinalTime'] = float(line.split('=')[-1].strip())
-        elif line.startswith("Lmax of first derivative"):
-            stats['lmax_1dev'] = float(line.split('=')[-1].strip())
-        elif line.startswith("Lmax error using reference"):
-            stats['error'] = float(line.split('=')[-1].strip())
-        elif line.startswith("Reference first-derivative max"):
-            stats['lmax_1dev_ref'] = float(line.split('=')[-1].strip())
-        elif line.startswith("Relative difference of first derivative"):
-            stats['rel_diff_1dev'] = float(line.split('=')[-1].strip())   # |D_ref - D| / D_ref
-
-    # the run must reach the final time (in population.cpp the time loop only stops early if there is a SUNDIALS failure)
-    if abs(stats['FinalTime'] - FINAL_TIME) > 1e-8:
-        stats['ReturnCode']   = 1
-        return stats
-
-    # ignore errors greater than 10
-    if stats['error'] > 10.0:
-        stats['ReturnCode'] = 1
-
-    return stats
 ## end of function
 
 
@@ -302,6 +328,11 @@ def bisection(low, high, classify, tmp_plots):
             failed.append(midVal)
     return low, high
 
+# Runs case_function(*case) for every case in the list, THREADS cases at a time, and returns the results in the order of the cases.
+def run_cases(case_function, cases):
+    with ThreadPoolExecutor(max_workers=THREADS) as pool:
+        return list(pool.map(lambda case: case_function(*case), cases))
+
 # Labels the two ends of a bracket so they can be saved as rows in the bracket Excel files.
 def bracket_rows(low, high, label_low, label_high):
     rows = []
@@ -313,47 +344,60 @@ def bracket_rows(low, high, label_low, label_high):
     return rows
 
 
+# check the files needed by the runs before starting
+if MODE in ("uncheckedSMOOTH", "ssp"):
+    for f in [PLOT_SCRIPT, "population"] + [f"referenceSoln_population_{k}.txt" for k in diff_coef]:
+        if not os.path.isfile(f):
+            sys.exit("Error: file " + f + " does not exist")
+
+
 ## ===================================================================================================================================
 ## MODE = "uncheckedSMOOTH": this is the first run, to determine TAU values for each diffusion coefficient, it produces the final time plots
 ## ===================================================================================================================================
 if MODE == "uncheckedSMOOTH":
 
+    # one case (diffusion coefficient, run type, method): returns its runs, initial bracket and final bracket
+    def unchecked_case(k_name, k_val, runtype, solver):
+        case_rows = []
+        low, high = None, None
+
+        # list values from the finest upward, stop at the first negative solution
+        for runV in params[runtype]:
+            stats = runtest(solver, runtype, runV, k_val, k_name,
+                            plotfile=plot_name(k_name, runtype, solver['name'], runV))
+            case_rows.append(stats)
+            c = classify_positivity(stats)
+            if c == "pass":
+                low = stats
+            elif c == "fail":
+                high = stats
+                break
+
+        initial = bracket_rows(low, high, "largest_nonnegative", "smallest_negative")
+
+        # bisection
+        if low is not None and high is not None:
+            low, high = bisection(low, high, classify_positivity, tmp_plots=True)
+            # keep the final bracket ends that are new runs (bisection midpoints), with their plots
+            for r in (low, high):
+                if r['runVal'] not in params[runtype]:
+                    tmp  = plot_name(k_name, runtype, solver['name'], r['runVal'], PLOT_TMP_DIR)
+                    keep = plot_name(k_name, runtype, solver['name'], r['runVal'])
+                    if os.path.exists(tmp):
+                        os.makedirs(os.path.dirname(keep), exist_ok=True)
+                        shutil.move(tmp, keep)
+                    case_rows.append(r)
+
+        final = bracket_rows(low, high, "largest_nonnegative", "smallest_negative")
+        return sorted(case_rows, key=lambda r: r['runVal']), initial, final
+
+    cases = [(k_name, k_val, runtype, solver) for k_name, k_val in diff_coef.items()
+             for runtype in ['fixed', 'adaptive'] for solver in solvertype]
     all_rows, initial_rows, final_rows = [], [], []
-    for k_name, k_val in diff_coef.items():
-        for runtype in ['fixed', 'adaptive']:
-            for solver in solvertype:
-                case_rows = []
-                low, high = None, None
-
-                # list values from the finest upward, stop at the first negative solution
-                for runV in params[runtype]:
-                    stats = runtest(solver, runtype, runV, k_val, k_name,
-                                    plotfile=plot_name(k_name, runtype, solver['name'], runV))
-                    case_rows.append(stats)
-                    c = classify_positivity(stats)
-                    if c == "pass":
-                        low = stats
-                    elif c == "fail":
-                        high = stats
-                        break
-
-                initial_rows += bracket_rows(low, high, "largest_nonnegative", "smallest_negative")
-
-                # bisection
-                if low is not None and high is not None:
-                    low, high = bisection(low, high, classify_positivity, tmp_plots=True)
-                    # keep the final bracket ends that are new runs (bisection midpoints), with their plots
-                    for r in (low, high):
-                        if r['runVal'] not in params[runtype]:
-                            tmp  = plot_name(k_name, runtype, solver['name'], r['runVal'], PLOT_TMP_DIR)
-                            keep = plot_name(k_name, runtype, solver['name'], r['runVal'])
-                            if os.path.exists(tmp):
-                                os.makedirs(os.path.dirname(keep), exist_ok=True)
-                                shutil.move(tmp, keep)
-                            case_rows.append(r)
-
-                final_rows += bracket_rows(low, high, "largest_nonnegative", "smallest_negative")
-                all_rows += sorted(case_rows, key=lambda r: r['runVal'])
+    for case_rows, initial, final in run_cases(unchecked_case, cases):
+        all_rows     += case_rows
+        initial_rows += initial
+        final_rows   += final
 
     pd.DataFrame.from_records(all_rows).to_excel("population_runs_with_bisection.xlsx", index=False)
     pd.DataFrame.from_records(initial_rows).to_excel("bisection_initial_brackets.xlsx", index=False)
@@ -371,28 +415,33 @@ elif MODE == "ssp":
     for r in runs:
         r['ssp_status'] = status_name[classify_ssp(r)]
 
-    out_rows, final_rows = [], []
-    for k_name, k_val in diff_coef.items():
-        for runtype in SSP_RUNTYPES:
-            for solver in solvertype:
-                case_rows = sorted([r for r in runs if r['IMEX_method'] == solver['name'] and r['diff_coef'] == k_val
-                                    and r['Runtype'] == runtype], key=lambda r: r['runVal'])
-                low, high = None, None
-                for r in case_rows:
-                    if r['ssp_status'] == "ssp":
-                        low = r
-                    elif r['ssp_status'] == "not ssp":
-                        high = r
-                        break
-                if low is not None and high is not None:
-                    low, high = bisection(low, high, classify_ssp, tmp_plots=False)
-                    for r in (low, high):
-                        if r['runVal'] not in [c['runVal'] for c in case_rows]:
-                            r['ssp_status'] = status_name[classify_ssp(r)]
-                            case_rows.append(r)
+    # one case (diffusion coefficient, run type, method): returns its runs and final ssp bracket
+    def ssp_case(k_val, runtype, solver):
+        case_rows = sorted([r for r in runs if r['IMEX_method'] == solver['name'] and r['diff_coef'] == k_val
+                            and r['Runtype'] == runtype], key=lambda r: r['runVal'])
+        low, high = None, None
+        for r in case_rows:
+            if r['ssp_status'] == "ssp":
+                low = r
+            elif r['ssp_status'] == "not ssp":
+                high = r
+                break
+        if low is not None and high is not None:
+            low, high = bisection(low, high, classify_ssp, tmp_plots=False)
+            for r in (low, high):
+                if r['runVal'] not in [c['runVal'] for c in case_rows]:
+                    r['ssp_status'] = status_name[classify_ssp(r)]
+                    case_rows.append(r)
 
-                final_rows += bracket_rows(low, high, "largest_ssp", "smallest_not_ssp")
-                out_rows += sorted(case_rows, key=lambda r: r['runVal'])
+        final = bracket_rows(low, high, "largest_ssp", "smallest_not_ssp")
+        return sorted(case_rows, key=lambda r: r['runVal']), final
+
+    cases = [(k_val, runtype, solver) for k_val in diff_coef.values()
+             for runtype in SSP_RUNTYPES for solver in solvertype]
+    out_rows, final_rows = [], []
+    for case_rows, final in run_cases(ssp_case, cases):
+        out_rows   += case_rows
+        final_rows += final
 
     out_df = pd.DataFrame.from_records(out_rows)
     if 'fixed' in SSP_RUNTYPES:

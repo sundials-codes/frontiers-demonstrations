@@ -6,6 +6,8 @@
 #         The stats for the fixed runs and the adaptive runs are stored in two separate excel files.
 #         Optional argument: "adaptive" (adaptive runs only), "fixed" (fixed runs only) or "plots" (efficiency plots only,
 #         from the two excel files). With no argument, everything is run.
+#         Optional "--threads N" (default 1): number of runs at the same time. The runtimes (used in the runtime
+#         efficiency plots) are only meaningful with one thread, since runs at the same time compete for resources.
 #-------------------------------------------------------------------------------------------------------------------------------------
 
 # imports
@@ -15,6 +17,8 @@ import time
 import shutil
 import shlex
 import sys, os
+import argparse
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import matplotlib.pyplot as plt
 import itertools
@@ -23,19 +27,17 @@ from matplotlib.gridspec import GridSpec
 from math import log10, floor
 
 # utility routine to run a test, storing the run options and solver statistics
-def runtest(solver, modetype, runV, showcommand=True, sspcommand=True):
+def runtest(solver, modetype, runV):
     """
     This function runs the hyperbolic equation with relaxation using either fixed or adaptive time
     stepping with different parameters and returns the stats
 
-    Input: solver:            imex scheme to tun
+    Input: solver:            imex scheme to run
            modetype (string): adaptive or fixed time stepping
            runV:              rtol (adaptive) or fixed_h (fixed)
-           runN:              given name of rtol or fixed_h
-           kstiff:            stiffness parameter
-           knonstiff:         nonstiffness parameter
 
-    Output: returns the statistics
+    Output: returns the statistics. A failed run (nonzero exit code, SUNDIALS failure, or
+            error computation failure) is recorded with ReturnCode = 1.
     """
     stats = {'Runtype': modetype,'ReturnCode': 0, 'IMEX_method': solver['name'], 'runVal': runV, 'runtime':0.0, 
              'Steps': 0, 'StepAttempts': 0, 'ErrTestFails': 0, 'Explicit_RHS': 0, 'Implicit_RHS': 0, 'Implicit_solves': 0, 
@@ -47,40 +49,34 @@ def runtest(solver, modetype, runV, showcommand=True, sspcommand=True):
         runcommand = " %s  --fixed_h %e  " % (solver['exe'], runV)
     
     start_time = time.time()
-    result = subprocess.run(runcommand, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     end_time = time.time()
     length_time = end_time - start_time
     stats['Runtype']        = modetype
-    stats['ReturnCode']     = result.returncode
     stats['runtime']        = length_time
 
     stdout_lines = result.stdout.decode().split('\n')
     stderr_lines = result.stderr.decode().split('\n')
 
-     # If SUNDIALS failed  
-    sundials_failed = False
+    # the executable prints the name of its output file
+    solfile = None
+    for line in stdout_lines:
+        if line.startswith("Solution output file:"):
+            solfile = line.split(':', 1)[1].strip()
+
+    # If the run failed: nonzero exit code, SUNDIALS failure, or no output file
+    sundials_failed = (result.returncode != 0) or (solfile is None)
     for line in stderr_lines:
-        if (("test failed repeatedly" in line) or ("mxstep steps taken before reaching tout" in line)):
+        if (("test failed repeatedly" in line) or ("mxstep steps taken before reaching tout" in line)
+            or ("ERROR: ARKodeEvolve" in line)):
             sundials_failed = True
     if sundials_failed == True:
-        print("Running: " + runcommand + " FAILED")
+        print("Running: " + runcommand + " FAILED (exit code %d)" % result.returncode)
         stats['ReturnCode']      = 1
-        stats['Steps']           = 0
-        stats['StepAttempts']    = 0
-        stats['ErrTestFails']    = 0
-        stats['Explicit_RHS']    = 0 
-        stats['Implicit_RHS']    = 0  
-        stats['Implicit_solves'] = 0  
-        stats['err_rho']         = 0 
-        stats['err_vel']         = 0
-        stats['err_et']          = 0
-        stats['err_prz']         = 0
-        # stats['energy_err']      = 0
         stats['runtime']         = 0     # runtime should be 0 is test failed
-        stats['avg_dt']          = 0
 
     # If SUNDIALS did not fail
-    if not sundials_failed:
+    else:
         print("Running: " + runcommand + " SUCCESS")
         for line in stdout_lines:
             txt = line.split()
@@ -95,7 +91,8 @@ def runtest(solver, modetype, runV, showcommand=True, sspcommand=True):
             elif (("Implicit" in txt) and ("RHS" in txt)):
                 stats['Implicit_RHS'] = int(txt[5])       #right hand side evaluations for implicit method
 
-        stats['avg_dt'] = (0.08 - 0.0) / stats['StepAttempts'] 
+        if stats['StepAttempts'] > 0:
+            stats['avg_dt'] = (0.08 - 0.0) / stats['StepAttempts'] 
 
         # number of implicit solves for each method
         if (solver['name']== 'SSP212'):
@@ -110,20 +107,16 @@ def runtest(solver, modetype, runV, showcommand=True, sspcommand=True):
             stats['Implicit_solves'] = 4 * stats['StepAttempts']
         # end
 
-        datafile = "plot_hyperbolic_relaxation.py"
-        # return with an error if the file does not exist
-        if not os.path.isfile(datafile):
-            msg = "Error: file " + datafile + " does not exist"
-            sys.exit(msg)
-                
-            # running python file to plot pressure and density
-        sspcommand = " python ./plot_hyperbolic_relaxation.py"
-        ssp_result = subprocess.run(shlex.split(sspcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE) 
-        if ssp_result.returncode != 0:
-            sys.exit("plot script FAILED")
+        # errors at the final time, using the reference solution
+        errcommand = [sys.executable, PLOT_SCRIPT, solfile]
+        err_result = subprocess.run(errcommand, stdout=subprocess.PIPE, stderr=subprocess.PIPE) 
+        if err_result.returncode != 0:
+            print("Error computation FAILED for: " + runcommand)
+            print(err_result.stderr.decode())
+            stats['ReturnCode'] = 1
 
-        ssp_stdout_lines = str(ssp_result.stdout).split('\\n')
-        for line in ssp_stdout_lines:
+        err_stdout_lines = err_result.stdout.decode().split('\n')
+        for line in err_stdout_lines:
             txt = line.split()
             if (("Lmax" in txt) and ("rho" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
                 stats['err_rho'] = float(txt[7])
@@ -134,8 +127,19 @@ def runtest(solver, modetype, runV, showcommand=True, sspcommand=True):
             elif (("Lmax" in txt) and ("pressure" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
                 stats['err_prz'] = float(txt[7])
 
+    # remove the output file of this run
+    if solfile and os.path.exists(solfile):
+        os.remove(solfile)
+
     return stats
 ## end of function
+
+
+# runs runtest(*task) for every task in the list, nthreads at a time
+def run_tasks(tasks, nthreads):
+    """ returns the list of stats, in the same order as the tasks """
+    with ThreadPoolExecutor(max_workers=nthreads) as pool:
+        return list(pool.map(lambda task: runtest(*task), tasks))
 
 
 # shortcuts to executable/configuration of different embedded IMEX SSP methods
@@ -151,6 +155,10 @@ fixed_params    = []
 for i in range(18, -2, -1): 
     fixed_params.append(0.01/(2.0**i))
 
+# script that computes the errors, and the reference solution (from runtests_hyperbolic_relaxation_refSol.py)
+PLOT_SCRIPT = "plot_hyperbolic_relaxation.py"
+REF_FILE    = "hyperbolic_relaxation_reference_solution.out"
+
 ## Integrator types
 solvertype = [{'name': 'SSP212',  'exe': SSP212},
               {'name': 'SSP312',  'exe': SSP312},
@@ -164,24 +172,35 @@ fnameAdaptive = 'hyperbolic_relaxation_stats_adaptive'
 RunStatsFixed    = []
 RunStatsAdaptive = []
 
-# what to run: "all" (default), "adaptive", "fixed" or "plots"
-RUN = "all"
-if len(sys.argv) > 1:
-    RUN = sys.argv[1]
-if RUN not in ("all", "adaptive", "fixed", "plots"):
-    sys.exit("Error: the argument must be \"adaptive\", \"fixed\" or \"plots\".")
+# what to run: "all" (default), "adaptive", "fixed" or "plots", and the number of runs at the same time
+parser = argparse.ArgumentParser(description="Hyperbolic relaxation runs and efficiency plots")
+parser.add_argument("run", nargs="?", default="all", choices=["all", "adaptive", "fixed", "plots"])
+parser.add_argument("--threads", type=int, default=1,
+                    help="number of runs at the same time (default 1; use 1 for meaningful runtimes)")
+args = parser.parse_args()
+RUN = args.run
+if args.threads < 1:
+    sys.exit("Error: --threads must be at least 1.")
+
+# check the files needed by the runs before starting
+if RUN != "plots":
+    for f in [PLOT_SCRIPT, "hyperbolic_relaxation", REF_FILE]:
+        if not os.path.isfile(f):
+            sys.exit("Error: file " + f + " does not exist")
 
 if RUN in ("all", "adaptive"):
+    tasks = []
     for runvalue in adaptive_params:
         for solver_adapt in solvertype:
-            adaptive_stat = runtest(solver_adapt, "adaptive", runvalue, showcommand=True, sspcommand=True)
-            RunStatsAdaptive.append(adaptive_stat)
+            tasks.append((solver_adapt, "adaptive", runvalue))
+    RunStatsAdaptive = run_tasks(tasks, args.threads)
 
 if RUN in ("all", "fixed"):
+    tasks = []
     for runvalue in fixed_params:
         for solver_fixed in solvertype:
-            fixed_stat = runtest(solver_fixed, "fixed", runvalue, showcommand=True, sspcommand=True)
-            RunStatsFixed.append(fixed_stat)
+            tasks.append((solver_fixed, "fixed", runvalue))
+    RunStatsFixed = run_tasks(tasks, args.threads)
 
 if RUN != "plots":
     RunStatsFixedDf    = pd.DataFrame.from_records(RunStatsFixed)

@@ -7,22 +7,25 @@
 
 # imports
 import sys, os
+import argparse
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 
-# data file name
-datafile = "linear_adv_rec.txt"
-
-# optional arguments: solution file and plot file name, e.g.
-#   python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP1.txt linear-advection-reaction-u-ref-sol-sigma-p1.png
-# plots the u-component at the initial and final time and stops (no error computation).
-# With no arguments (as used by runtests_linear_adv_rec.py), no plot is made.
-plotfile = None
-if len(sys.argv) > 2:
-    datafile = sys.argv[1]
-    plotfile = sys.argv[2]
+# arguments: the solution file, and either
+#   --ref <reference solution file>: prints the errors at the final time (as used by runtests_linear_adv_rec.py), e.g.
+#     python3 plot_linear_adv_rec.py linear_adv_rec_<run>.txt --ref refSoln_linear_adv_rec_pulseP1.txt
+#   --plot <plot file>: plots the u-component at the initial and final time (no error computation), e.g.
+#     python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP1.txt --plot linear-advection-reaction-u-ref-sol-sigma-p1.png
+parser = argparse.ArgumentParser(description="Errors or plot of a linear advection-reaction solution file")
+parser.add_argument("datafile", help="solution file written by linear_adv_rec or linear_adv_rec_refSol")
+mode = parser.add_mutually_exclusive_group(required=True)
+mode.add_argument("--ref", help="reference solution file: print the errors at the final time")
+mode.add_argument("--plot", help="plot file: plot the u-component at the initial and final time")
+args = parser.parse_args()
+datafile = args.datafile
+plotfile = args.plot
 
 # return with an error if the file does not exist
 if not os.path.isfile(datafile):
@@ -156,14 +159,7 @@ def read_ref_solution(filename):
     return uSolRefFinal, vSolRefFinal, uvSolRefFinal
 
 ## -------------------- Compute L-infinty norm using the reference solution -----------------------
-pulseP1 = True
-pulseP02 = False
-
-if pulseP1:
-    uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP1.txt")
-elif pulseP02:
-    uSol_ref, vSol_ref, uvSol_ref = read_ref_solution("refSoln_linear_adv_rec_pulseP02.txt")
-#end
+uSol_ref, vSol_ref, uvSol_ref = read_ref_solution(args.ref)
 
 elmaxu = 0.0 
 elmaxv = 0.0 

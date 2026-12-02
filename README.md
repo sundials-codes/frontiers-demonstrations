@@ -213,7 +213,7 @@ The efficiency plots can be made from these files without running any example (s
 
 ```bash
   cd frontiers-demonstrations/bin
-  ./run-all-examples.sh
+  ./run-all-examples.sh [--threads N]
 ```
 
 For each example (linear advection-reaction, population density, hyperbolic relaxation) this script:
@@ -222,6 +222,10 @@ For each example (linear advection-reaction, population density, hyperbolic rela
 * runs all fixed and adaptive tests and writes the Excel files,
 * makes the efficiency plots and the other plots in the paper,
 * copies all Excel files into `statistics`, **overwriting the files there**.
+
+A run that fails (e.g., a SUNDIALS solver failure) is recorded as failed (`ReturnCode = 1`) in the Excel files and left out of the efficiency plots; it does not stop the script. Any other error (e.g., a missing executable or reference solution) stops the script.
+
+**Threads:** `--threads N` (default 1) runs up to `N` tests at the same time, as separate processes (for the population example, `N` cases of method, diffusion coefficient and run type at the same time; the runs of each case are sequential). This shortens the total time considerably on a multicore machine, and all results except the runtimes are the same for any `N`. The runtimes, used in the runtime efficiency plots (`runtime_*.png`), are most meaningful with `--threads 1`, since tests run at the same time compete for memory bandwidth and caches. The same option is accepted by the `*_fixed_stats.sh` and `*_adaptive_stats.sh` scripts below and by the Python test scripts.
 
 Running all examples takes several hours, mostly because of the hyperbolic relaxation example: the problem is stiff, so its fixed step runs only complete for step sizes below 1e-6, which means several time steps. The step size history plots of the hyperbolic relaxation example need `hyperbolic_relaxation_logging` (see [Hyperbolic relaxation](#hyperbolic-relaxation-compressible-euler) below); if it was not built, that step is skipped with a message and the script continues.
 
@@ -238,8 +242,8 @@ A typical sequence for one example is (any step can be skipped):
 
 ```bash
   cd frontiers-demonstrations/bin
-  ./linear_adv_rec_fixed_stats.sh        # optional: regenerate the fixed runs
-  ./linear_adv_rec_adaptive_stats.sh     # optional: regenerate the adaptive runs
+  ./linear_adv_rec_fixed_stats.sh        # optional: regenerate the fixed runs (accepts --threads N)
+  ./linear_adv_rec_adaptive_stats.sh     # optional: regenerate the adaptive runs (accepts --threads N)
   ./linear_adv_rec_efficiency_plots.sh   # efficiency plots from the Excel files in statistics
 ```
 
@@ -291,12 +295,14 @@ The `.sh` scripts call the following Python scripts, which can also be run direc
   python3 runtests_hyperbolic_relaxation_refSol.py
 
   # test scripts
-  python3 runtests_linear_adv_rec.py [adaptive | fixed | plots]
-  python3 runtests_population.py uncheckedSMOOTH
-  python3 runtests_population.py ssp [adaptive | fixed]
+  python3 runtests_linear_adv_rec.py [adaptive | fixed | plots] [--threads N]
+  python3 runtests_population.py uncheckedSMOOTH [--threads N]
+  python3 runtests_population.py ssp [adaptive | fixed] [--threads N]
   python3 runtests_population.py plots [diffk0 diffk02 diffk04]
-  python3 runtests_hyperbolic_relaxation.py [adaptive | fixed | plots]
+  python3 runtests_hyperbolic_relaxation.py [adaptive | fixed | plots] [--threads N]
 ```
+
+Each test run writes its solution to a file whose name includes the method, the step size or tolerance, and sigma or the diffusion coefficient (e.g., `linear_adv_rec_ARKODE_SSP_ESDIRK_4_2_3_rtol_1e-08_sigma_0.1.txt`), so that tests can be run simultaneously; the test scripts delete these files once their results are recorded.
 
 `plots` only makes the efficiency plots from the Excel files in `bin`. When run directly, the Python scripts read and write files in `bin` only; copying the Excel files to and from `statistics` is done by the `.sh` scripts.
 

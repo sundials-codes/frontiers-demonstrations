@@ -11,6 +11,6 @@ if [ ! -f refSoln_linear_adv_rec_pulseP1.txt ] || [ ! -f refSoln_linear_adv_rec_
 fi
 
 echo -e "Plotting the reference solution for sigma = 0.1 and sigma = 0.02. \n"
-python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP1.txt  linear-advection-reaction-u-ref-sol-sigma-p1.png
-python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP02.txt linear-advection-reaction-u-ref-sol-sigma-p02.png
+python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP1.txt  --plot linear-advection-reaction-u-ref-sol-sigma-p1.png
+python3 plot_linear_adv_rec.py refSoln_linear_adv_rec_pulseP02.txt --plot linear-advection-reaction-u-ref-sol-sigma-p02.png
 echo -e "Reference solution plots completed!\n"

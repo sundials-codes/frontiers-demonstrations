@@ -248,13 +248,35 @@ int main(int argc, char* argv[])
   flag = ARKodeSetLinearSolver(arkode_mem, LS, NULL);
   if (check_flag(&flag, "ARKodeSetLinearSolver", 1)) { return 1; }
 
+  /* Output file names include the method, the time step control (fixed step size or
+     relative tolerance) and sigma, so that runs with different options can run at the
+     same time in the same folder. The name is printed for the run scripts. */
+  std::ostringstream run_label;
+  run_label << std::setprecision(std::numeric_limits<sunrealtype>::digits10) << uopts.dirk_table;
+  if (uopts.fixed_h > ZERO) { run_label << "_h_" << uopts.fixed_h; }
+  else { run_label << "_rtol_" << uopts.rtol; }
+  run_label << "_sigma_" << udata.sigma;
+  const std::string mesh_file = "linear_adv_rec_mesh_" + run_label.str() + ".txt";
+  const std::string sol_file  = "linear_adv_rec_" + run_label.str() + ".txt";
+  printf("Solution output file: %s\n", sol_file.c_str());
+
   /* output mesh to disk */
-  FILE* FID = fopen("linear_adv_rec_mesh.txt", "w");
+  FILE* FID = fopen(mesh_file.c_str(), "w");
+  if (FID == NULL)
+  {
+    fprintf(stderr, "Error: cannot open %s\n", mesh_file.c_str());
+    return 1;
+  }
   for (int i = 0; i < udata.N; i++) { fprintf(FID, "  %.16" ESYM "\n", udata.dx * (i+1)); }
   fclose(FID);
 
   /* Open output stream for results, access data array */
-  FILE* UFID = fopen("linear_adv_rec.txt", "w");
+  FILE* UFID = fopen(sol_file.c_str(), "w");
+  if (UFID == NULL)
+  {
+    fprintf(stderr, "Error: cannot open %s\n", sol_file.c_str());
+    return 1;
+  }
   fprintf(UFID, "Title: Linear Advection Reaction Problem \n");
   fprintf(UFID, "Initial Time %f \n", uopts.T0);
   fprintf(UFID, "Final Time %f \n", uopts.Tf);

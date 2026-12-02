@@ -7,6 +7,8 @@
 #         The stats for the fixed runs and the adaptive runs are stored in two separate excel files.
 #         Optional argument: "adaptive" (adaptive runs only), "fixed" (fixed runs only) or "plots" (efficiency plots only,
 #         from the two excel files). With no argument, everything is run.
+#         Optional "--threads N" (default 1): number of runs at the same time. The runtimes (used in the runtime
+#         efficiency plots) are only meaningful with one thread, since runs at the same time compete for resources.
 #-------------------------------------------------------------------------------------------------------------------------------------
 
 # imports
@@ -15,6 +17,8 @@ import subprocess
 import time
 import shlex
 import sys, os
+import argparse
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import matplotlib.pyplot as plt
 import itertools
@@ -23,17 +27,20 @@ from matplotlib.gridspec import GridSpec
 from math import log10, floor, isnan
 
 # utility routine to run a test, storing the run options and solver statistics
-def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True, sspcommand=True):
+def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName):
     """
-    This function runs the population model using either fixed or adaptive time
+    This function runs the linear advection-reaction problem using either fixed or adaptive time
     stepping with different parameters and returns the stats
 
-    Input: solver           : imex scheme to tun
+    Input: solver           : imex scheme to run
            modetype (string): adaptive or fixed time stepping
            runV             : rtol (adaptive) or fixed_h (fixed)
-           k1Val            : stiffness parameters
+           k1Val            : stiffness parameter
+           pulseVal         : steepness of the pulse (sigma)
+           pulseName        : name of the pulse, selects the reference solution
 
-    Output: returns the statistics
+    Output: returns the statistics. A failed run (nonzero exit code, SUNDIALS failure, or
+            error computation failure) is recorded with ReturnCode = 1.
     """
 
     k2Val = 2.0 * k1Val
@@ -53,35 +60,31 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
     end_time = time.time()
     length_time = end_time - start_time
     stats['Runtype']    = modetype
-    stats['ReturnCode'] = result.returncode
     stats['runtime']    = length_time
 
-    stdout_lines = str(result.stdout).split('\\n')
-    stderr_lines = str(result.stderr).split('\\n')
+    stdout_lines = result.stdout.decode().splitlines()
+    stderr_lines = result.stderr.decode().splitlines()
 
-    # If SUNDIALS failed  
-    sundials_failed = False
+    # the executable prints the name of its output file (the mesh file has the same suffix)
+    solfile = None
+    for line in stdout_lines:
+        if line.startswith("Solution output file:"):
+            solfile = line.split(':', 1)[1].strip()
+    meshfile = solfile.replace("linear_adv_rec_", "linear_adv_rec_mesh_", 1) if solfile else None
+
+    # If the run failed: nonzero exit code, SUNDIALS failure, or no output file
+    sundials_failed = (result.returncode != 0) or (solfile is None)
     for line in stderr_lines:
-        if ("the error test failed repeatedly" in line):
+        if (("test failed repeatedly" in line) or ("SUNDIALS_ERROR" in line) or ("Solver failure" in line)):
             sundials_failed = True
     
     if sundials_failed == True:
-        print("SUNDIALS failed for %s  --val %e  --k1 %e  --k2 %e  --sigma %e" % (solver['exe'], runV, k1Val, k2Val, pulseVal))
+        print("Running: " + runcommand + " FAILED (exit code %d)" % result.returncode)
         stats['ReturnCode']      = 1
-        stats['erroru']          = 0
-        stats['errorv']          = 0
-        stats['erroruv']         = 0
-        stats['Steps']           = 0
-        stats['StepAttempts']    = 0
-        stats['ErrTestFails']    = 0
-        stats['Explicit_RHS']    = 0     #right hand side evaluations for explicit method
-        stats['Implicit_RHS']    = 0     #right hand side evaluations for implicit method
         stats['runtime']         = 0     # runtime should be 0 if test failed
-        stats['Implicit_solves'] = 0
-        stats['avg_dt']          = 0
 
     # If SUNDIALS did not fail
-    if not sundials_failed:
+    else:
         print("Running: " + runcommand + " SUCCESS")
         for line in stdout_lines:
             txt = line.split()
@@ -95,7 +98,8 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
                 stats['Explicit_RHS'] = int(txt[5])       #right hand side evaluations for explicit method
             elif (("Implicit" in txt) and ("RHS" in txt)):
                 stats['Implicit_RHS'] = int(txt[5])       #right hand side evaluations for implicit method
-        stats['avg_dt'] = (1.0 - 0.0) / stats['StepAttempts']  
+        if stats['StepAttempts'] > 0:
+            stats['avg_dt'] = (1.0 - 0.0) / stats['StepAttempts']  
 
         # number of implicit solves for each method
         if (solver['name']== 'SSP212'):
@@ -110,55 +114,16 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
             stats['Implicit_solves'] = 4 * stats['StepAttempts']
         # end
 
-        datafile = "plot_linear_adv_rec.py"
-        # return with an error if the file does not exist
-        if not os.path.isfile(datafile):
-            msg = "Error: file " + datafile + " does not exist"
-            sys.exit(msg)
+        ## errors at the final time, using the reference solution for this pulse
+        errcommand = [sys.executable, PLOT_SCRIPT, solfile, "--ref", REF_FILES[pulseName]]
+        err_result = subprocess.run(errcommand, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if err_result.returncode != 0:
+            print("Error computation FAILED for: " + runcommand)
+            print(err_result.stderr.decode())
+            stats['ReturnCode'] = 1
+        err_stdout_lines = err_result.stdout.decode('utf-8').splitlines()
 
-        # Pulse = 0.1   
-        if (pulseName == "pulseP1"):
-            with open(datafile, "r") as file:
-                original_lines = file.readlines()
-            modified_lines = []
-            for line in original_lines:
-                if line.startswith("pulseP1 ="):
-                    val = "True" 
-                    modified_lines.append(f"pulseP1 = {val}\n")
-                elif line.startswith("pulseP02 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP02 = {val}\n")
-                else:
-                    modified_lines.append(line)
-            # write the modified line to the python script
-            with open(datafile, "w") as f:
-                f.writelines(modified_lines)
-
-        # Pulse = 0.02   
-        elif (pulseName == "pulseP02"):
-            with open(datafile, "r") as file:
-                original_lines = file.readlines()
-            modified_lines = []
-            for line in original_lines:
-                if line.startswith("pulseP1 ="):
-                    val = "False" 
-                    modified_lines.append(f"pulseP1 = {val}\n")
-                elif line.startswith("pulseP02 ="):
-                    val = "True" 
-                    modified_lines.append(f"pulseP02 = {val}\n")
-                else:
-                    modified_lines.append(line)
-            # write the modified line to the python script
-            with open(datafile, "w") as f:
-                f.writelines(modified_lines)
-        # # ==== end using correct reference solution for each pulse value ====
-
-        ## running python file to plot pressure and density
-        sspcommand = " python ./plot_linear_adv_rec.py"
-        ssp_result = subprocess.run(shlex.split(sspcommand), stdout=subprocess.PIPE)   
-        ssp_stdout_lines = ssp_result.stdout.decode('utf-8').splitlines()
-
-        for line in ssp_stdout_lines:
+        for line in err_stdout_lines:
             txt = line.split()
             if (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("u" in txt)):
                 stats['erroru'] = float(line.split('=')[-1].strip())
@@ -167,16 +132,28 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName, showcommand=True
             elif (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("uv" in txt)):
                 stats['erroruv'] = float(line.split('=')[-1].strip())
 
-            # ignore errors greater than 10   
-            if (stats['erroru'] > 10.0 or isnan(stats['erroru'])):
-                stats['ReturnCode'] = 1
-            elif (stats['errorv'] > 10.0 or isnan(stats['errorv'])):
-                stats['ReturnCode'] = 1
-            elif (stats['erroruv'] > 10.0 or isnan(stats['erroruv'])):
-                stats['ReturnCode'] = 1
+        # ignore errors greater than 10   
+        if (stats['erroru'] > 10.0 or isnan(stats['erroru'])):
+            stats['ReturnCode'] = 1
+        elif (stats['errorv'] > 10.0 or isnan(stats['errorv'])):
+            stats['ReturnCode'] = 1
+        elif (stats['erroruv'] > 10.0 or isnan(stats['erroruv'])):
+            stats['ReturnCode'] = 1
+
+    # remove the output files of this run (they can be large)
+    for f in (solfile, meshfile):
+        if f and os.path.exists(f):
+            os.remove(f)
         
     return stats
 ## end of function
+
+
+# runs runtest(*task) for every task in the list, nthreads at a time
+def run_tasks(tasks, nthreads):
+    """ returns the list of stats, in the same order as the tasks """
+    with ThreadPoolExecutor(max_workers=nthreads) as pool:
+        return list(pool.map(lambda task: runtest(*task), tasks))
 
 
 # shortcuts to executable/configuration of different embedded IMEX SSP methods
@@ -193,6 +170,10 @@ for i in range(10,-2,-1):
 
 k1values = [1e4]
 pulse_steepness = {"pulseP1": 0.1, "pulseP02": 0.02} # steepness of the pulse
+
+# script that computes the errors, and the reference solution for each pulse (from runtests_linear_adv_rec_refSol.py)
+PLOT_SCRIPT = "plot_linear_adv_rec.py"
+REF_FILES   = {"pulseP1": "refSoln_linear_adv_rec_pulseP1.txt", "pulseP02": "refSoln_linear_adv_rec_pulseP02.txt"}
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -212,28 +193,39 @@ fnameAdaptive = 'linear_adv_rec_stats_adaptive'
 RunStatsFixed    = []
 RunStatsAdaptive = []
 
-# what to run: "all" (default), "adaptive", "fixed" or "plots"
-RUN = "all"
-if len(sys.argv) > 1:
-    RUN = sys.argv[1]
-if RUN not in ("all", "adaptive", "fixed", "plots"):
-    sys.exit("Error: the argument must be \"adaptive\", \"fixed\" or \"plots\".")
+# what to run: "all" (default), "adaptive", "fixed" or "plots", and the number of runs at the same time
+parser = argparse.ArgumentParser(description="Linear advection-reaction runs and efficiency plots")
+parser.add_argument("run", nargs="?", default="all", choices=["all", "adaptive", "fixed", "plots"])
+parser.add_argument("--threads", type=int, default=1,
+                    help="number of runs at the same time (default 1; use 1 for meaningful runtimes)")
+args = parser.parse_args()
+RUN = args.run
+if args.threads < 1:
+    sys.exit("Error: --threads must be at least 1.")
+
+# check the files needed by the runs before starting
+if RUN != "plots":
+    for f in [PLOT_SCRIPT, "linear_adv_rec"] + list(REF_FILES.values()):
+        if not os.path.isfile(f):
+            sys.exit("Error: file " + f + " does not exist")
 
 if RUN in ("all", "adaptive"):
+    tasks = []
     for runvalue in adaptive_params:
         for k1_val in k1values:
             for pulse_name, pulse_val in pulse_steepness.items():
                 for solver_adapt in solvertype:
-                    adaptive_stat= runtest(solver_adapt, "adaptive", runvalue, k1_val, pulse_val, pulse_name, showcommand=True, sspcommand=True)
-                    RunStatsAdaptive.append(adaptive_stat)
+                    tasks.append((solver_adapt, "adaptive", runvalue, k1_val, pulse_val, pulse_name))
+    RunStatsAdaptive = run_tasks(tasks, args.threads)
 
 if RUN in ("all", "fixed"):
+    tasks = []
     for runvalue in fixed_params:
         for k1_val in k1values:
             for pulse_name, pulse_val in pulse_steepness.items():
                 for solver_fixed in solvertype:
-                    fixed_stat = runtest(solver_fixed, "fixed", runvalue, k1_val, pulse_val, pulse_name, showcommand=True, sspcommand=True)
-                    RunStatsFixed.append(fixed_stat)
+                    tasks.append((solver_fixed, "fixed", runvalue, k1_val, pulse_val, pulse_name))
+    RunStatsFixed = run_tasks(tasks, args.threads)
 
 if RUN != "plots":
     RunStatsFixedDf    = pd.DataFrame.from_records(RunStatsFixed)

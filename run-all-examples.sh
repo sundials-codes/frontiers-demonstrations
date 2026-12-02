@@ -2,6 +2,10 @@
 # This script generates all results for examples: for each example, the reference solutions, the stats for the fixed
 # and adaptive runs (excel files), the efficiency plots and the other plots in the paper.
 # The excel files are copied into the statistics folder, overwriting the files there.
+# Optional: --threads N (default 1), the number of runs at the same time in the test scripts (use 1 for meaningful
+# runtimes in the runtime efficiency plots). A failed run is recorded as failed in the excel files and does not stop
+# this script; any other error (e.g. a missing executable or reference solution) stops it.
+set -e
 cd "$(dirname "$0")"
 
 echo -e "Generating stats for the linear advection reaction example. \n"
@@ -10,7 +14,7 @@ echo -e "Generating reference solution for each sigma value. \n"
 python3 runtests_linear_adv_rec_refSol.py
 
 echo -e "Generating all stats and saving in an excel file as well as plots.\n"
-python3 runtests_linear_adv_rec.py
+python3 runtests_linear_adv_rec.py "$@"
 
 echo -e "Copying the excel files to statistics/linear-advection-reaction. \n"
 mkdir -p ../statistics/linear-advection-reaction
@@ -29,10 +33,10 @@ python3 runtests_population_refSol.py
 
 echo -e "Generating all stats and saving in an excel file. \n"
 echo -e "  Step 1: MODE = uncheckedSMOOTH (bisection runs and final-time plots). \n"
-python3 runtests_population.py uncheckedSMOOTH
+python3 runtests_population.py uncheckedSMOOTH "$@"
 
 echo -e "  Step 2: MODE = ssp (uses the TAU values set in runtests_population.py). \n"
-python3 runtests_population.py ssp
+python3 runtests_population.py ssp "$@"
 
 echo -e "Copying the excel files to statistics/population. \n"
 mkdir -p ../statistics/population
@@ -52,7 +56,7 @@ echo -e "Generating reference solution for the hyperbolic equation with stiff re
 python3 runtests_hyperbolic_relaxation_refSol.py
 
 echo -e "Generating all stats and saving in an excel file as well as plots. \n"
-python3 runtests_hyperbolic_relaxation.py
+python3 runtests_hyperbolic_relaxation.py "$@"
 
 echo -e "Copying the excel files to statistics/hyperbolic-relaxation. \n"
 mkdir -p ../statistics/hyperbolic-relaxation

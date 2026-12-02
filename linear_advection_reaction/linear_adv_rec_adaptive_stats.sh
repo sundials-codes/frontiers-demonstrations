@@ -1,6 +1,7 @@
 #!/bin/bash
 # Regenerates the excel file for the adaptive runs of the linear advection-reaction example
 # (reference solutions first, if not already in bin) and copies it into statistics/linear-advection-reaction (overriding the file there).
+# Optional: --threads N (default 1), the number of runs at the same time (use 1 for meaningful runtimes).
 # Run linear_adv_rec_efficiency_plots.sh afterwards to make the efficiency plots.
 set -e
 cd "$(dirname "$0")"
@@ -16,7 +17,7 @@ else
 fi
 
 echo -e "Generating stats for the adaptive runs. \n"
-python3 runtests_linear_adv_rec.py adaptive
+python3 runtests_linear_adv_rec.py adaptive "$@"
 
 mkdir -p "$STATS_DIR"
 cp linear_adv_rec_stats_adaptive.xlsx "$STATS_DIR/"
