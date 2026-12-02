@@ -4,6 +4,14 @@
 
 This is a repository of [SUNDIALS](https://github.com/LLNL/sundials)-based applications to assess and demonstrate the parallel performance of new capabilities that have been added to SUNDIALS as part of the [FRONTIERS SciDAC project](https://www.scidac.gov/projects/2023/fusion-energy-sciences/project_2023_006.html).
 
+**Embedded IMEX SSP paper:** the results in the paper on embedded IMEX SSP methods were generated with the [`embedded-imex-ssp`](https://github.com/sundials-codes/frontiers-demonstrations/tree/embedded-imex-ssp) branch of this repository, not with this branch. To reproduce them, switch to that branch after cloning and follow the instructions in its README:
+
+```bash
+  git clone https://github.com/sundials-codes/frontiers-demonstrations.git
+  cd frontiers-demonstrations
+  git checkout embedded-imex-ssp
+```
+
 
 ## Installation
 
