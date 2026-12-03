@@ -209,6 +209,16 @@ The `statistics` folder (at the top level) already contains the Excel files with
 
 The efficiency plots can be made from these files without running any example (see the `*_efficiency_plots.sh` scripts below). You can also regenerate these files: every script that regenerates Excel files copies them into `statistics`, **overwriting the files there**.
 
+**Efficiency plots only:** to make the efficiency plots from the provided Excel files, only the [Python packages](#python-packages) are needed; SUNDIALS and this repository do not need to be built. From the top-level directory of this repository, run
+
+```bash
+  bash linear_advection_reaction/linear_adv_rec_efficiency_plots.sh
+  bash population/population_efficiency_plots.sh
+  bash hyperbolic_relaxation/hyperbolic_relaxation_efficiency_plots.sh
+```
+
+The plots are saved in the folder of each example. The other plots in the paper (reference solutions, final-time solutions, step size histories) require building and running the examples.
+
 ### Option 1: run all examples
 
 ```bash
