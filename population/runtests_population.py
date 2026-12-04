@@ -23,7 +23,7 @@
 #
 #   MODE = "ssp"  (run second, after TAU is set)
 #       Reads population_runs_with_bisection.xlsx and gives every run an ssp status: ssp if the solution is nonnegative
-#       at every time step and |D_ref - D|/D_ref <= tau. For each case, the runs are checked from the finest value upward
+#       at every time step and D <= (1 + tau) * D_ref. For each case, the runs are checked from the finest value upward
 #       until the first run that is not ssp; that run and the ssp run before it form the bracket, which is refined by
 #       bisection. The final bracket (largest ssp value, smallest non-ssp value) is added to the file.
 #       Output:
@@ -86,9 +86,9 @@ elif len(args.extra) > 0:
         sys.exit("Error: the second argument must be \"fixed\" or \"adaptive\".")
     SSP_RUNTYPES = [args.extra[0]]
 
-# smoothness tolerance: the final profile is smooth if |D_ref - D| / D_ref <= tau
+# smoothness tolerance: the final profile is smooth if D <= (1 + tau) * D_ref
 # set these after inspecting the final-time plots by running uncheckedSMOOTH
-TAU = {0.0: 0.0015, 0.02: 0.015, 0.04: 0.015}
+TAU = {0.0: 0.0015, 0.02: 0.012, 0.04: 0.012}
 
 PLOT_DIR           = "finalSoln_plots"
 PLOT_TMP_DIR       = os.path.join(PLOT_DIR, "_tmp_midpoints")   # plots of bisection midpoints until it is known which are kept
@@ -123,18 +123,15 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
              'Steps': 0, 'StepAttempts': 0, 'ErrTestFails': 0, 'Explicit_RHS': 0,
              'Implicit_RHS': 0, 'Implicit_solves': 0, 'Negative_model': 0, 'Negative_stages': 0,
              'lmax_1dev': 0.0, 'lmax_1dev_ref': 0.0, 'rel_diff_1dev': np.nan,
-             'error': 0.0, 'runtime': 0.0, 'avg_dt': 0.0}
+             'err_rel': 0.0, 'runtime': 0.0, 'avg_dt': 0.0}
 
     if (modetype == "adaptive"):
         runcommand = " %s   --rtol %e   --k %e" % (solver['exe'], runV, kVal)
     elif (modetype == "fixed"):
-        runcommand = " %s   --fixed_h %e   --k %e" % (solver['exe'], runV, kVal)
+        runcommand = " %s   --fixed_h %e   --rtol 1e-8   --k %e" % (solver['exe'], runV, kVal)
 
-    start_time = time.time()
     result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    end_time = time.time()
     stats['ReturnCode'] = result.returncode
-    stats['runtime']    = end_time - start_time
 
     stdout_lines = result.stdout.decode('utf-8').splitlines()
     stderr_lines = result.stderr.decode('utf-8').splitlines()
@@ -176,6 +173,8 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
                 stats['Explicit_RHS'] = int(txt[5])
             elif (("Implicit" in txt) and ("RHS" in txt)):
                 stats['Implicit_RHS'] = int(txt[5])
+            elif ("Runtime" in txt):
+                stats['runtime'] = float(txt[2])
 
         # number of time steps at which the model has negative values
         sum_negLines = 0
@@ -216,12 +215,12 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
                 stats['FinalTime'] = float(line.split('=')[-1].strip())
             elif line.startswith("Lmax of first derivative"):
                 stats['lmax_1dev'] = float(line.split('=')[-1].strip())
-            elif line.startswith("Lmax error using reference"):
-                stats['error'] = float(line.split('=')[-1].strip())
+            elif line.startswith("Relative error using reference"):
+                stats['err_rel'] = float(line.split('=')[-1].strip())
             elif line.startswith("Reference first-derivative max"):
                 stats['lmax_1dev_ref'] = float(line.split('=')[-1].strip())
             elif line.startswith("Relative difference of first derivative"):
-                stats['rel_diff_1dev'] = float(line.split('=')[-1].strip())   # |D_ref - D| / D_ref
+                stats['rel_diff_1dev'] = float(line.split('=')[-1].strip())   # |D_ref - D| / D_ref (reported only; the ssp test uses D <= (1 + tau) * D_ref)
 
         # the run must reach the final time (in population.cpp the time loop only stops early if there is a SUNDIALS failure)
         if abs(stats['FinalTime'] - FINAL_TIME) > 1e-8:
@@ -229,7 +228,7 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
             return stats
 
         # ignore errors greater than 10
-        if stats['error'] > 10.0:
+        if stats['err_rel'] > 10.0:
             stats['ReturnCode'] = 1
 
         return stats
@@ -253,7 +252,7 @@ def classify_ssp(stats):
     if abs(stats['FinalTime'] - FINAL_TIME) > 1e-8:     # run did not reach the final time (SUNDIALS failure)
         return "excluded"
     tau = TAU[stats['diff_coef']]
-    return "pass" if (stats['Negative_model'] == 0 and stats['Negative_stages'] == 0 and stats['rel_diff_1dev'] <= tau) else "fail"
+    return "pass" if (stats['Negative_model'] == 0 and stats['Negative_stages'] == 0 and stats['lmax_1dev'] <= (1.0 + tau) * stats['lmax_1dev_ref']) else "fail"
 
 
 # shortcuts to executable/configuration of different embedded IMEX SSP methods
@@ -487,7 +486,7 @@ if MODE == "plots" or (MODE == "ssp" and len(SSP_RUNTYPES) == 2):
     x_metrics = [('StepAttempts', 'step-attempts', 'step_attempts'),
                  ('Implicit_solves', 'implicit-solves', 'implicit_solves'),
                  ('runtime', 'runtime', 'runtime')]
-    y_metrics = [('error', 'error', 'error')]
+    y_metrics = [('err_rel', 'err_rel', 'err_rel')]
 
     if PLOT_KNAMES is not None and any(k not in diff_coef for k in PLOT_KNAMES):
         sys.exit("Error: diffusion coefficient names must be among " + ", ".join(diff_coef.keys()) + ".")

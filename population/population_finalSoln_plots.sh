@@ -13,8 +13,8 @@ SSP423="./population --dirk_table ARKODE_SSP_ESDIRK_4_2_3 --erk_table ARKODE_SSP
 #   $1: diffusion coefficient name, $2: diffusion coefficient, $3: fixed step size
 #   (population prints the name of its solution file; the solution and mesh files are removed after plotting)
 plot_final_solution () {
-  echo "Running: $SSP423 --fixed_h $3 --k $2"
-  OUTFILE=$($SSP423 --fixed_h "$3" --k "$2" | sed -n 's/^Solution output file: //p')
+  echo "Running: $SSP423 --fixed_h $3 --rtol 1e-8 --k $2"
+  OUTFILE=$($SSP423 --fixed_h "$3" --rtol 1e-8 --k "$2" | sed -n 's/^Solution output file: //p')
   if [ -z "$OUTFILE" ]; then
     echo "Error: population did not report its solution file."
     exit 1

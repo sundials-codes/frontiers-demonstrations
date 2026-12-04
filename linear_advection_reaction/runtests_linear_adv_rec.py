@@ -48,19 +48,15 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName):
     stats = {'Runtype': modetype,'ReturnCode': 0, 'IMEX_method': solver['name'], 'runVal': runV, 
              'k1': k1Val, 'k2': k2Val, 'sigma': pulseVal, 'Steps': 0,'StepAttempts': 0, 
              'ErrTestFails': 0, 'Implicit_solves': 0, 'Explicit_RHS': 0, 'Implicit_RHS': 0, 
-             'erroru': 0.0, 'errorv': 0.0, 'erroruv': 0.0, 'avg_dt':0.0, 'runtime':0.0}
+             'err_rel': 0.0, 'avg_dt':0.0, 'runtime':0.0}
 
     if (modetype == "adaptive"):
         runcommand = "%s  --rtol %e  --k1 %e  --k2 %e  --sigma %e" % (solver['exe'], runV, k1Val, k2Val, pulseVal)
     elif (modetype == "fixed"):
-        runcommand = "%s  --fixed_h %.16e  --k1 %e  --k2 %e  --sigma %e" % (solver['exe'], runV, k1Val, k2Val, pulseVal)
+        runcommand = "%s  --fixed_h %.16e  --rtol 1e-8  --k1 %e  --k2 %e  --sigma %e" % (solver['exe'], runV, k1Val, k2Val, pulseVal)
 
-    start_time = time.time()
     result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    end_time = time.time()
-    length_time = end_time - start_time
     stats['Runtype']    = modetype
-    stats['runtime']    = length_time
 
     stdout_lines = result.stdout.decode().splitlines()
     stderr_lines = result.stderr.decode().splitlines()
@@ -98,6 +94,8 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName):
                 stats['Explicit_RHS'] = int(txt[5])       #right hand side evaluations for explicit method
             elif (("Implicit" in txt) and ("RHS" in txt)):
                 stats['Implicit_RHS'] = int(txt[5])       #right hand side evaluations for implicit method
+            elif ("Runtime" in txt):
+                stats['runtime'] = float(txt[2])
         if stats['StepAttempts'] > 0:
             stats['avg_dt'] = (1.0 - 0.0) / stats['StepAttempts']  
 
@@ -125,19 +123,11 @@ def runtest(solver, modetype, runV, k1Val, pulseVal, pulseName):
 
         for line in err_stdout_lines:
             txt = line.split()
-            if (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("u" in txt)):
-                stats['erroru'] = float(line.split('=')[-1].strip())
-            elif (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("v" in txt)):
-                stats['errorv'] = float(line.split('=')[-1].strip())
-            elif (("Lmax" in txt) and ("reference" in txt) and ("solution" in txt) and ("for" in txt) and ("uv" in txt)):
-                stats['erroruv'] = float(line.split('=')[-1].strip())
+            if (("Relative" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
+                stats['err_rel'] = float(line.split('=')[-1].strip())
 
         # ignore errors greater than 10   
-        if (stats['erroru'] > 10.0 or isnan(stats['erroru'])):
-            stats['ReturnCode'] = 1
-        elif (stats['errorv'] > 10.0 or isnan(stats['errorv'])):
-            stats['ReturnCode'] = 1
-        elif (stats['erroruv'] > 10.0 or isnan(stats['erroruv'])):
+        if (stats['err_rel'] > 10.0 or isnan(stats['err_rel'])):
             stats['ReturnCode'] = 1
 
     # remove the output files of this run (they can be large)
@@ -258,7 +248,7 @@ x_metrics = [('StepAttempts', 'step-attempts','step_attempts'),
              ('Implicit_solves', 'implicit-solves','implicit_solves'), 
              ('runtime', 'runtime','runtime')]
 
-y_metrics = [('erroruv', 'erroruv','erroruv')]
+y_metrics = [('err_rel', 'err_rel','err_rel')]
 
 for pulse_name, pulse_val in pulse_steepness.items():
     for x_metric, x_label, x_filename in x_metrics:

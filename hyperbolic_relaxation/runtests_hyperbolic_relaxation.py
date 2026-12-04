@@ -41,19 +41,15 @@ def runtest(solver, modetype, runV):
     """
     stats = {'Runtype': modetype,'ReturnCode': 0, 'IMEX_method': solver['name'], 'runVal': runV, 'runtime':0.0, 
              'Steps': 0, 'StepAttempts': 0, 'ErrTestFails': 0, 'Explicit_RHS': 0, 'Implicit_RHS': 0, 'Implicit_solves': 0, 
-             'err_rho': 0.0, 'err_vel': 0.0, 'err_et': 0.0, 'err_prz': 0.0, 'avg_dt':0.0}
+             'err_rel': 0.0, 'avg_dt':0.0}
 
     if (modetype == "adaptive"):
         runcommand = " %s  --rtol %e  " % (solver['exe'], runV)
     elif (modetype == "fixed"):
-        runcommand = " %s  --fixed_h %e  " % (solver['exe'], runV)
+        runcommand = " %s  --fixed_h %e  --rtol 1e-8  " % (solver['exe'], runV)
     
-    start_time = time.time()
     result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    end_time = time.time()
-    length_time = end_time - start_time
     stats['Runtype']        = modetype
-    stats['runtime']        = length_time
 
     stdout_lines = result.stdout.decode().split('\n')
     stderr_lines = result.stderr.decode().split('\n')
@@ -90,6 +86,8 @@ def runtest(solver, modetype, runV):
                 stats['Explicit_RHS'] = int(txt[5])       #right hand side evaluations for explicit method
             elif (("Implicit" in txt) and ("RHS" in txt)):
                 stats['Implicit_RHS'] = int(txt[5])       #right hand side evaluations for implicit method
+            elif ("Runtime" in txt):
+                stats['runtime'] = float(txt[2])
 
         if stats['StepAttempts'] > 0:
             stats['avg_dt'] = (0.08 - 0.0) / stats['StepAttempts'] 
@@ -118,14 +116,8 @@ def runtest(solver, modetype, runV):
         err_stdout_lines = err_result.stdout.decode().split('\n')
         for line in err_stdout_lines:
             txt = line.split()
-            if (("Lmax" in txt) and ("rho" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
-                stats['err_rho'] = float(txt[7])
-            elif (("Lmax" in txt) and ("velocity" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
-                stats['err_vel'] = float(txt[7])
-            elif (("Lmax" in txt) and ("energy" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
-                stats['err_et'] = float(txt[7])
-            elif (("Lmax" in txt) and ("pressure" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
-                stats['err_prz'] = float(txt[7])
+            if (("Relative" in txt) and ("error" in txt) and ("reference" in txt) and ("solution" in txt)):
+                stats['err_rel'] = float(txt[6])
 
     # remove the output file of this run
     if solfile and os.path.exists(solfile):
@@ -233,7 +225,7 @@ x_metrics = [('StepAttempts', 'step-attempts','step_attempts'),
              ('Implicit_solves', 'implicit-solves','implicit_solves'), 
              ('runtime', 'runtime','runtime')]
 
-y_metrics = [('err_rho', 'err_rho','err_rho')]   # efficiency plots for the density error only
+y_metrics = [('err_rel', 'err_rel','err_rel')]   # efficiency plots for the relative error max over (rho, u, p)
 
 for x_metric, x_label, x_filename in x_metrics:
     for y_metric, y_label, y_filename in y_metrics:

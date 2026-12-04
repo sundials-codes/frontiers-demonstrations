@@ -268,6 +268,9 @@ int main(int argc, char* argv[])
 
   sunrealtype sumIntStep = 0.0, hcur;
   long int nsteps;
+  int nout = 10;        /* number of output times */
+  sunrealtype dTout = (uopts.Tf - uopts.T0) / nout;
+  sunrealtype tout  = uopts.T0 + dTout;
 
   while (t < uopts.Tf)
   {
@@ -291,10 +294,14 @@ int main(int argc, char* argv[])
       printf("Model has a negative (min) value of %.14f at time step t = %.16f \n", minVal, t);
     }
 
-    /* output results to disk */
-    fprintf(UFID, "Time step: %.16" FSYM "\n", t); 
-    for (int i = 0; i < udata.N; i++) { fprintf(UFID, " %.16" ESYM "", data[i]); }
-    fprintf(UFID, "\n \n");
+    /* output results to disk at nout evenly spaced times and the final time */
+    if (t >= tout || t >= uopts.Tf)
+    {
+      fprintf(UFID, "Time step: %.16" FSYM "\n", t); 
+      for (int i = 0; i < udata.N; i++) { fprintf(UFID, " %.16" ESYM "", data[i]); }
+      fprintf(UFID, "\n \n");
+      tout += dTout;
+    }
   }
 
   /* use the number of steps taken in the python plot */

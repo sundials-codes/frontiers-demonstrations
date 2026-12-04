@@ -64,6 +64,7 @@
  * ---------------------------------------------------------------------------*/
 
 #include "hyperbolic_relaxation.hpp"
+#include <chrono>
 using namespace std;
 
 int main(int argc, char* argv[])
@@ -145,6 +146,9 @@ int main(int argc, char* argv[])
   flag = ARKodeSetLinearSolver(arkode_mem, LS, NULL);
   if (check_flag(flag, "ARKodeSetLinearSolver")) { return 1; }
 
+  flag = ARKodeSetMaxNonlinIters(arkode_mem, 5);
+  if (check_flag(flag, "ARKodeSetMaxNonlinIters")) { return 1; }
+
   // ----------------------
   // Evolve problem in time
   // ----------------------
@@ -161,17 +165,26 @@ int main(int argc, char* argv[])
   flag = WriteOutput(t, y, udata, uopts);
   if (check_flag(flag, "WriteOutput")) { return 1; }
 
-    /* print the solution at all time steps in the .out file */
+    /* print the solution at nout evenly spaced times and the final time in the .out file */
+  double runtime = 0.0; // time integration runtime (seconds)
   while (t < udata.tf)
   {
     //   Advance in time
+    auto start = std::chrono::steady_clock::now();
     flag = ARKodeEvolve(arkode_mem, udata.tf, y, &t, ARK_ONE_STEP);
+    runtime += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     if (check_flag(flag, "ARKodeEvolve")) { break; }
 
     // Output solution
-    flag = WriteOutput(t, y, udata, uopts);
-    if (check_flag(flag, "WriteOutput")) { return 1; }
+    if (t >= tout || t >= udata.tf)
+    {
+      flag = WriteOutput(t, y, udata, uopts);
+      if (check_flag(flag, "WriteOutput")) { return 1; }
+      tout += dTout;
+    }
   }
+
+  printf("Runtime = %e seconds\n", runtime);
 
   /* total number of steps used in run */
   ARKodeGetNumSteps(arkode_mem, &nsteps);

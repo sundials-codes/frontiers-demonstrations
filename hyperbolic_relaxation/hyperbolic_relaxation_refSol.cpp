@@ -153,7 +153,7 @@ int main(int argc, char* argv[])
   flag = WriteOutput(t, y, udata, uopts);
   if (check_flag(flag, "WriteOutput")) { return 1; }
 
-    /* print the solution at all time steps in the .out file */
+    /* print the solution at nout evenly spaced times and the final time in the .out file */
   while (t < udata.tf)
   {
     //   Advance in time
@@ -161,8 +161,12 @@ int main(int argc, char* argv[])
     if (check_flag(flag, "ARKodeEvolve")) { break; }
 
     // Output solution
-    flag = WriteOutput(t, y, udata, uopts);
-    if (check_flag(flag, "WriteOutput")) { return 1; }
+    if (t >= tout || t >= udata.tf)
+    {
+      flag = WriteOutput(t, y, udata, uopts);
+      if (check_flag(flag, "WriteOutput")) { return 1; }
+      tout += dTout;
+    }
   }
 
   /* total number of steps used in run */

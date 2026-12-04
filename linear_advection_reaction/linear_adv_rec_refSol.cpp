@@ -267,6 +267,9 @@ int main(int argc, char* argv[])
   sunrealtype t = uopts.T0;
 
   sunrealtype sumIntStep = 0.0, hcur;
+  int nout = 10;        /* number of output times */
+  sunrealtype dTout = (uopts.Tf - uopts.T0) / nout;
+  sunrealtype tout  = uopts.T0 + dTout;
   while (t < uopts.Tf)
   {
     flag = ARKodeEvolve(arkode_mem, uopts.Tf, y, &t, ARK_ONE_STEP); /* call integrator */
@@ -281,10 +284,14 @@ int main(int argc, char* argv[])
     if (check_flag(&flag, "ARKodeGetCurrentStep", 1)) {return 1; }
     sumIntStep = sumIntStep + hcur;
 
-    /* output results to disk */
-    fprintf(UFID, "Time step: %.16" FSYM "\n", t); 
-    for (int i = 0; i < udata.N; i++) { fprintf(UFID, " %.16" ESYM " %.16" ESYM, data[i], data[udata.N + i]); }
-    fprintf(UFID, "\n \n");
+    /* output results to disk at nout evenly spaced times and the final time */
+    if (t >= tout || t >= uopts.Tf)
+    {
+      fprintf(UFID, "Time step: %.16" FSYM "\n", t); 
+      for (int i = 0; i < udata.N; i++) { fprintf(UFID, " %.16" ESYM " %.16" ESYM, data[i], data[udata.N + i]); }
+      fprintf(UFID, "\n \n");
+      tout += dTout;
+    }
   }
 
   long int nsteps; //use the number of steps taken in the python plot

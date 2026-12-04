@@ -43,7 +43,7 @@ x      = np.linspace(xl, xr, N)
 
 lastline  = (lines[-1])
 num_steps = lastline.split(':')
-nsteps    = int(num_steps[1].strip()) # total number of steps taken
+nsteps    = sum("Time step" in line for line in lines) # number of time steps written to the file
 
 dx = (xr - xl)/N                      # spatial step size (same as in plot_population.py)
 
@@ -96,11 +96,11 @@ if not notitle:
                  0.02: "referenceSoln_population_diffk02.txt",
                  0.04: "referenceSoln_population_diffk04.txt"}
     pSol_ref = read_ref_solution(ref_files[diff_k])
-    elmax = np.max(np.abs(pSol_ref - pSol_lastStep))
+    err_rel = np.max(np.abs(pSol_ref - pSol_lastStep)) / np.max(np.abs(pSol_ref))   # relative error at the final time
     dref  = max_first_derivative(pSol_ref, dx)
     rel_diff = abs(dref - lmax_pSol_xi) / dref
 
-    print("Lmax error using reference solution = %.6e" % elmax)
+    print("Relative error using reference solution = %.6e" % err_rel)
     print("Reference first-derivative max = %.6f" % dref)
     print("Relative difference of first derivative = %.10e" % rel_diff)
 

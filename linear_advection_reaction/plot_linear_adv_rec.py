@@ -48,7 +48,7 @@ with open(datafile, "r") as file:
 
     lastline  = (lines[-1])
     num_steps = lastline.split(':')
-    nsteps    = int(num_steps[1].strip()) # total number of steps taken
+    nsteps    = sum("Time step" in line for line in lines) # number of time steps written to the file
 
     dt = (Tf-T0)/nsteps                   # temporal step size
    
@@ -158,19 +158,13 @@ def read_ref_solution(filename):
     
     return uSolRefFinal, vSolRefFinal, uvSolRefFinal
 
-## -------------------- Compute L-infinty norm using the reference solution -----------------------
+## -------------------- Compute the relative error using the reference solution -----------------------
+# E = max over (u, v) of ||y - y_ref||_inf / ||y_ref||_inf at the final time
 uSol_ref, vSol_ref, uvSol_ref = read_ref_solution(args.ref)
 
-elmaxu = 0.0 
-elmaxv = 0.0 
-elmaxuv = 0.0 
-  
-elmaxu = np.max(np.abs(uSol_ref - uSol_lastStep))
-elmaxv = np.max(np.abs(vSol_ref - vSol_lastStep))
-elmaxuv = np.max(np.abs(uvSol_ref - fullSol_lastStep))
+err_rel = max(np.max(np.abs(uSol_ref - uSol_lastStep)) / np.max(np.abs(uSol_ref)),
+              np.max(np.abs(vSol_ref - vSol_lastStep)) / np.max(np.abs(vSol_ref)))
 
-print("Lmax error using reference solution for u = %.4e" %elmaxu)
-print("Lmax error using reference solution for v = %.4e" %elmaxv)
-print("Lmax error using reference solution for uv = %.4e" %elmaxuv)
+print("Relative error using reference solution = %.4e" %err_rel)
 
 ##### end of script #####

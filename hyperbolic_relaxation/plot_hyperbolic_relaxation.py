@@ -161,24 +161,18 @@ def read_ref_solution(filename):
     return rhoRefFinal, velRefFinal, etRefFinal, przRefFinal, t_ref_final
 
 
-## -------------------- Compute L-infinty norm using the reference solution -----------------------
-elmax_rho = 0.0 
-elmax_vel = 0.0 
-elmax_et = 0.0 
-elmax_prz = 0.0 
+## -------------------- Compute the relative error using the reference solution -----------------------
+# E = max over (rho, u, p) of ||y - y_ref||_inf / ||y_ref||_inf at the final time
+err_rel = 0.0
 
 refLastSoln_rho, refLastSoln_vel, refLastSoln_et, refLastSoln_prz, refLastSoln_t = read_ref_solution("hyperbolic_relaxation_reference_solution.out")
 if np.abs(refLastSoln_t - 0.08) > 1e-10:
     sys.exit(f"ERROR: reference solution is at t = {refLastSoln_t}, not 0.08")
 else:
-    elmax_rho = np.max(np.abs(refLastSoln_rho - rhodata))
-    elmax_vel = np.max(np.abs(refLastSoln_vel - veldata))
-    elmax_et = np.max(np.abs(refLastSoln_et - etdiff))
-    elmax_prz = np.max(np.abs(refLastSoln_prz - przdata))
-    print("Lmax rho error using reference solution = %e" %elmax_rho)
-    print("Lmax velocity error using reference solution = %e" %elmax_vel)
-    print("Lmax energy error using reference solution = %e" %elmax_et)
-    print("Lmax pressure error using reference solution = %e" %elmax_prz)
+    err_rel = max(np.max(np.abs(refLastSoln_rho - rhodata)) / np.max(np.abs(refLastSoln_rho)),
+                  np.max(np.abs(refLastSoln_vel - veldata)) / np.max(np.abs(refLastSoln_vel)),
+                  np.max(np.abs(refLastSoln_prz - przdata)) / np.max(np.abs(refLastSoln_prz)))
+    print("Relative error using reference solution = %e" %err_rel)
 
 # plots at the final time (only with --plots, see above)
 if makeplots:
