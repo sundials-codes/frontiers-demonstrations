@@ -30,7 +30,7 @@
 #         population_ssp_runs_with_bisection_fixed.xlsx     fixed runs with their ssp status, plus the final ssp bracket
 #         population_ssp_runs_with_bisection_adaptive.xlsx  adaptive runs with their ssp status, plus the final ssp bracket
 #         bisection_ssp_final_brackets.xlsx         the final ssp bracket (two rows per case)
-#         <x>_error_population_<kname>.png      efficiency plots: for each case, the ssp runs from the finest value
+#         <x>_rel_err_population_<kname>.png    efficiency plots: for each case, the ssp runs from the finest value
 #                                                   up to (not including) the first non-ssp run
 #       An optional second argument runs only the fixed or only the adaptive runs, e.g.  python3 runtests_population.py ssp adaptive
 #       Only the excel file of that run type is written, the rows of the other run type in bisection_ssp_final_brackets.xlsx
@@ -532,5 +532,5 @@ if MODE == "plots" or (MODE == "ssp" and len(SSP_RUNTYPES) == 2):
                 ax.set_ylabel(f'{y_label} (d={k_val})', fontsize=20)
                 if k_val == 0.0:
                     ax.set_ylim(bottom=5e-10)
-                plt.savefig(f"{x_filename}_{y_filename}_population_{k_name}.png", bbox_inches="tight")
+                plt.savefig(f"{x_filename}_rel_err_population_{k_name}.png", bbox_inches="tight")
                 plt.close(fig)

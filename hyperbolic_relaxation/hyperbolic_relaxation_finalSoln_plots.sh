@@ -3,13 +3,21 @@
 # adaptive time stepping, rtol = 1e-8, together with the reference solution (figure 10 of the paper):
 #   hyperbolic_relaxation_final_density.png, hyperbolic_relaxation_final_velocity.png,
 #   hyperbolic_relaxation_final_pressure.png, hyperbolic_relaxation_final_energy.png
-# The reference solution is generated first if it is not in bin.
+# The reference solution in statistics/hyperbolic-relaxation is used; it is generated first (and copied there) if it
+# is not there.
 set -eo pipefail
 cd "$(dirname "$0")"
+STATS_DIR="../statistics/hyperbolic-relaxation"
+REF="hyperbolic_relaxation_reference_solution.out"
 
-if [ ! -f hyperbolic_relaxation_reference_solution.out ]; then
+if [ -f "$STATS_DIR/$REF" ]; then
+  echo -e "Using the reference solution in $STATS_DIR \n"
+  cp "$STATS_DIR/$REF" .
+else
   echo -e "Generating reference solution for the hyperbolic equation with stiff relaxation. \n"
   python3 runtests_hyperbolic_relaxation_refSol.py
+  mkdir -p "$STATS_DIR"
+  cp "$REF" "$STATS_DIR/"
 fi
 
 # same run options as runtests_hyperbolic_relaxation.py

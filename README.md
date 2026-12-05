@@ -205,13 +205,15 @@ There are two ways to run the examples:
 
 ### The `statistics` folder
 
-The `statistics` folder (at the top level) already contains the Excel files with the results used in the paper:
+The `statistics` folder (at the top level) already contains the Excel files with the results used in the paper, and the reference solutions used to compute them:
 
-* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx` (sigma = 0.1 and 0.02).
-* `statistics/population` - `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, `bisection_final_brackets.xlsx`, `bisection_ssp_final_brackets.xlsx`
-* `statistics/hyperbolic-relaxation` - `hyperbolic_relaxation_stats_fixed.xlsx`, `hyperbolic_relaxation_stats_adaptive.xlsx`
+* `statistics/linear-advection-reaction` - `linear_adv_rec_stats_fixed.xlsx`, `linear_adv_rec_stats_adaptive.xlsx` (sigma = 0.1 and 0.02); reference solutions `refSoln_linear_adv_rec_pulseP1.txt`, `refSoln_linear_adv_rec_pulseP02.txt`.
+* `statistics/population` - `population_ssp_runs_with_bisection_fixed.xlsx`, `population_ssp_runs_with_bisection_adaptive.xlsx`, `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx`, `bisection_final_brackets.xlsx`, `bisection_ssp_final_brackets.xlsx`; reference solutions `referenceSoln_population_diffk0.txt`, `referenceSoln_population_diffk02.txt`, `referenceSoln_population_diffk04.txt`.
+* `statistics/hyperbolic-relaxation` - `hyperbolic_relaxation_stats_fixed.xlsx`, `hyperbolic_relaxation_stats_adaptive.xlsx`; reference solution `hyperbolic_relaxation_reference_solution.out`.
 
 The efficiency plots can be made from these files without running any example (see the `*_efficiency_plots.sh` scripts below). You can also regenerate these files: every script that regenerates Excel files copies them into `statistics`, **overwriting the files there**.
+
+**Reference solutions:** by default, the `.sh` scripts copy the reference solutions from `statistics` into `bin` and use them, so they are not regenerated. To regenerate them, add `--new-refs` to `run-all-examples.sh` or to a `*_fixed_stats.sh` or `*_adaptive_stats.sh` script; the new reference solutions are copied into `statistics`, **overwriting the files there**. If the reference solutions of an example are not in `statistics`, they are generated (and copied there) even without `--new-refs`. After regenerating the reference solutions of an example, regenerate both its fixed and adaptive runs, so that all its Excel files are computed with the same reference solutions.
 
 **Efficiency plots only:** to make the efficiency plots from the provided Excel files, only the [Python packages](#python-packages) are needed; SUNDIALS and this repository do not need to be built. From the top-level directory of this repository, run
 
@@ -227,12 +229,12 @@ The plots are saved in the folder of each example. The other plots in the paper 
 
 ```bash
   cd frontiers-demonstrations/bin
-  ./run-all-examples.sh [--threads N]
+  ./run-all-examples.sh [--threads N] [--new-refs]
 ```
 
 For each example (linear advection-reaction, population density, hyperbolic relaxation) this script:
 
-* generates the reference solutions,
+* uses the reference solutions in `statistics` (with `--new-refs`, or if they are not there, generates them and copies them into `statistics`, **overwriting the files there**),
 * runs all fixed and adaptive tests and writes the Excel files,
 * makes the efficiency plots and the other plots in the paper,
 * copies all Excel files into `statistics`, **overwriting the files there**.
@@ -247,7 +249,7 @@ Running all examples takes several hours, mostly because of the hyperbolic relax
 
 Each example has its own `.sh` scripts. The scripts for the fixed and adaptive runs:
 
-* generate the reference solutions only if they are not already in `bin` (so after running the fixed runs, the adaptive runs reuse the same reference solutions, and vice versa; delete the reference solution files from `bin` to generate them again),
+* use the reference solutions in `statistics` (with `--new-refs`, or if they are not there, generate them and copy them into `statistics`, **overwriting the files there**; so after the fixed runs regenerate them, the adaptive runs use the new ones, and vice versa),
 * run only that run type, and copy its Excel file(s) into `statistics`, overwriting only those files.
 
 The `*_efficiency_plots.sh` script of each example makes the efficiency plots from the fixed **and** adaptive Excel files in `statistics`, i.e., the provided files, or the ones you regenerated. For example, if you regenerate only the adaptive runs, the plots use your new adaptive file and the provided fixed file.
@@ -256,8 +258,8 @@ A typical sequence for one example is (any step can be skipped):
 
 ```bash
   cd frontiers-demonstrations/bin
-  ./linear_adv_rec_fixed_stats.sh        # optional: regenerate the fixed runs (accepts --threads N)
-  ./linear_adv_rec_adaptive_stats.sh     # optional: regenerate the adaptive runs (accepts --threads N)
+  ./linear_adv_rec_fixed_stats.sh        # optional: regenerate the fixed runs (accepts --threads N and --new-refs)
+  ./linear_adv_rec_adaptive_stats.sh     # optional: regenerate the adaptive runs (accepts --threads N and --new-refs)
   ./linear_adv_rec_efficiency_plots.sh   # efficiency plots from the Excel files in statistics
 ```
 
@@ -269,7 +271,7 @@ All plots are saved in `bin`.
 |--------|--------------|
 | `linear_adv_rec_fixed_stats.sh` | fixed step runs, writes `linear_adv_rec_stats_fixed.xlsx` |
 | `linear_adv_rec_adaptive_stats.sh` | adaptive runs, writes `linear_adv_rec_stats_adaptive.xlsx` |
-| `linear_adv_rec_efficiency_plots.sh` | efficiency plots: `<x>_erroruv_LAR_<sigma>.png` |
+| `linear_adv_rec_efficiency_plots.sh` | efficiency plots: `<x>_rel_err_advection_<sigma>.png` |
 | `linear_adv_rec_refSol_plots.sh` | u-component of the reference solution at the initial and final time for sigma = 0.1 and 0.02: `linear-advection-reaction-u-ref-sol-sigma-p1.png`, `linear-advection-reaction-u-ref-sol-sigma-p02.png` |
 
 #### Population density
@@ -278,7 +280,7 @@ All plots are saved in `bin`.
 |--------|--------------|
 | `population_fixed_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the fixed runs only; writes `population_ssp_runs_with_bisection_fixed.xlsx` |
 | `population_adaptive_stats.sh` | runs `uncheckedSMOOTH` (fixed and adaptive), then `ssp` for the adaptive runs only; writes `population_ssp_runs_with_bisection_adaptive.xlsx` |
-| `population_efficiency_plots.sh` | efficiency plots for d = 0.02 and d = 0.04: `<x>_error_population_<d>.png` |
+| `population_efficiency_plots.sh` | efficiency plots for d = 0.02 and d = 0.04: `<x>_rel_err_population_<d>.png` |
 | `population_finalSoln_plots.sh` | final-time solution of SSP423 with fixed steps for d = 0.02 (dt = 0.6665, 0.8246) and d = 0.04 (dt = 0.6249, 0.8911): `finalSoln_<d>_fixed_SSP423_<dt>.png` |
 
 Notes:
@@ -292,7 +294,7 @@ Notes:
 |--------|--------------|
 | `hyperbolic_relaxation_fixed_stats.sh` | fixed step runs, writes `hyperbolic_relaxation_stats_fixed.xlsx` |
 | `hyperbolic_relaxation_adaptive_stats.sh` | adaptive runs, writes `hyperbolic_relaxation_stats_adaptive.xlsx` |
-| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots for the density error: `<x>_err_rho_hyperbolic.png` |
+| `hyperbolic_relaxation_efficiency_plots.sh` | efficiency plots: `<x>_rel_err_hyperbolic.png` |
 | `hyperbolic_relaxation_finalSoln_plots.sh` | density, velocity, pressure and internal energy difference at the final time for SSP423, adaptive, rtol = 1e-8, with the reference solution: `hyperbolic_relaxation_final_<variable>.png` |
 | `hyperbolic_relaxation_stepsize_plots.sh` | step size history of SSP423, adaptive, rtol = 1e-8, compared with the fixed step size 0.01/2^17: `stepsize-history-SSP423.png`, `stepsize-history-zoomed-in-SSP423.png` |
 
@@ -303,7 +305,7 @@ Notes:
 The `.sh` scripts call the following Python scripts, which can also be run directly from `bin`. Without an option, `runtests_linear_adv_rec.py` and `runtests_hyperbolic_relaxation.py` run everything (fixed runs, adaptive runs and efficiency plots), and `python3 runtests_population.py ssp` runs `ssp` for both run types and makes the efficiency plots.
 
 ```bash
-  # reference solutions (run before the test scripts)
+  # reference solutions (run before the test scripts, or copy the reference solutions from statistics into bin)
   python3 runtests_linear_adv_rec_refSol.py
   python3 runtests_population_refSol.py
   python3 runtests_hyperbolic_relaxation_refSol.py
@@ -318,6 +320,4 @@ The `.sh` scripts call the following Python scripts, which can also be run direc
 
 Each test run writes its solution to a file whose name includes the method, the step size or tolerance, and sigma or the diffusion coefficient (e.g., `linear_adv_rec_ARKODE_SSP_ESDIRK_4_2_3_rtol_1e-08_sigma_0.1.txt`), so that tests can be run simultaneously; the test scripts delete these files once their results are recorded.
 
-`plots` only makes the efficiency plots from the Excel files in `bin`. When run directly, the Python scripts read and write files in `bin` only; copying the Excel files to and from `statistics` is done by the `.sh` scripts.
-
-The reference solution files are large (several GB in total). They are generated once and reused by the scripts.
+`plots` only makes the efficiency plots from the Excel files in `bin`. When run directly, the Python scripts read and write files in `bin` only; copying the Excel files and the reference solutions to and from `statistics` is done by the `.sh` scripts.

@@ -289,5 +289,5 @@ for pulse_name, pulse_val in pulse_steepness.items():
 
             ax.set_xlabel(f'{x_label}', fontsize=20)
             ax.set_ylabel(rf'error ($\sigma = {pulse_val}$)', fontsize=20)
-            plt.savefig(f"{x_filename}_{y_filename}_LAR_{pulse_name}.png", bbox_inches="tight")
+            plt.savefig(f"{x_filename}_rel_err_advection_{pulse_name}.png", bbox_inches="tight")
             plt.close(fig)

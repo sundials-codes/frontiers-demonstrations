@@ -258,5 +258,5 @@ for x_metric, x_label, x_filename in x_metrics:
 
         ax.set_xlabel(f'{x_label}', fontsize=20)
         ax.set_ylabel(f'{y_label}', fontsize=20)
-        plt.savefig(f"{x_filename}_{y_filename}_hyperbolic.png", bbox_inches="tight")
+        plt.savefig(f"{x_filename}_rel_err_hyperbolic.png", bbox_inches="tight")
         plt.close(fig)
