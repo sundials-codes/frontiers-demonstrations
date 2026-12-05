@@ -10,7 +10,7 @@ This is a repository of [SUNDIALS](https://github.com/LLNL/sundials)-based appli
 The following steps describe how to build the demonstration code in a Linux or MacOS environment.
 
 
-### Gettting the Code
+### Getting the Code
 
 To obtain the code, clone this repository with Git:
 
@@ -34,6 +34,8 @@ To compile the codes in this repository you will need:
 
 * C compiler (C99 standard) and C++ compiler (C++17 standard)
 
+* [Python](https://www.python.org) 3.10 to 3.13, for the Python test and plotting scripts (the package versions pinned in `deps/python_requirements.txt` do not have prebuilt packages for Python 3.14 or newer)
+
 The codes in this repository depend on one external library:
 
 * [SUNDIALS](https://github.com/LLNL/sundials)
@@ -41,9 +43,10 @@ The codes in this repository depend on one external library:
 If this is not already available on your system, it may be cloned from GitHub as a submodule.  After cloning this repository using the command above, you can retrieve this submodule via:
 
 ```bash
-  cd frontiers-demonstrations/deps
+  cd deps
   git submodule init
   git submodule update
+  cd ..
 ```
 
 We note that a particular benefit of retrieving dependencies using submodules is that they point to specific revisions of dependent libraries that are known to work correctly with the codes in this repository.
@@ -86,13 +89,14 @@ Instructions for building SUNDIALS with additional options [may be found here](h
 
 #### Python packages
 
-Since each of NumPy, Matplotlib, and Pandas are widely used, it is likely that these are already installed on your system.  However, if those are missing or need to be updated, then we recommend that these be installed in a Python virtual environment, as follows:
+Since each of NumPy, Matplotlib, and Pandas are widely used, it is likely that these are already installed on your system.  However, if those are missing or need to be updated, then we recommend that these be installed in a Python virtual environment. From the top-level directory of this repository, run:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 cd deps
 pip install -r python_requirements.txt
+cd ..
 ```
 
 You may "deactivate" this Python environment from your current shell with the command
@@ -142,8 +146,8 @@ Once the necessary dependencies have been installed, the following CMake variabl
 Like most CMake-based projects, in-source builds are not permitted, so the code should be configured and built from a separate build directory, e.g.,
 
 ```bash
-  mkdir frontiers-demonstrations/build
-  cd frontiers-demonstrations/build
+  mkdir build
+  cd build
   cmake -DSUNDIALS_ROOT="[sundials-path]" ..
   make -j install
 ```
@@ -158,14 +162,14 @@ What is built depends on the logging level of that SUNDIALS installation (CMake 
 This repository is therefore built twice, once against each SUNDIALS installation, in separate build directories. If SUNDIALS was installed using the submodule-based instructions above, then the following commands install everything into a new `frontiers-demonstrations/bin` directory:
 
 ```bash
-  mkdir frontiers-demonstrations/build
-  cd frontiers-demonstrations/build
+  mkdir build
+  cd build
   cmake -DSUNDIALS_ROOT=../deps/sundials-install ..
   make -j install
-  cd ../..
+  cd ..
 
-  mkdir frontiers-demonstrations/build-logging
-  cd frontiers-demonstrations/build-logging
+  mkdir build-logging
+  cd build-logging
   cmake -DSUNDIALS_ROOT=../deps/sundials-install-logging ..
   make -j install
 ```
