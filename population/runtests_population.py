@@ -7,14 +7,14 @@
 #              the final-time plots.
 #
 #   MODE = "uncheckedSMOOTH"  (run first; smoothness is not checked)
-#       For each method, diffusion coefficient and run type, all list values are run, from the finest dt (tightest rtol)
-#       upward. The first value with a negative solution at one or more time steps and the last value
+#       For each method, diffusion coefficient and run type, the list values are run from the finest dt (tightest rtol)
+#       upward until the first value with a negative solution at one or more time steps. That value and the last value
 #       before it with a nonnegative solution at every time step form the initial bisection bracket. The bracket is
 #       refined by bisection (tolerances rounded to four significant figures, step sizes FINAL_TIME/n) to find the largest value with a
 #       nonnegative solution at every time step and the smallest value with a negative solution.
 #       Runs with a SUNDIALS failure are recorded but skipped, they never become an end of a bracket.
 #       Output:
-#         population_runs_with_bisection.xlsx  all list values,
+#         population_runs_with_bisection.xlsx  list values from the finest up to the upper end of the initial bracket,
 #                                              plus the final bracket (midpoints that were discarded are not kept)
 #         bisection_initial_brackets.xlsx      the initial bracket (two rows per case)
 #         bisection_final_brackets.xlsx        the final bracket (two rows per case)
@@ -364,18 +364,17 @@ if MODE == "uncheckedSMOOTH":
         case_rows = []
         low, high = None, None
 
-        # all list values from the finest upward; the bracket is the first negative solution and the last nonnegative
-        # one before it (the values above it are run to record whether the solution is nonnegative again)
+        # list values from the finest upward, stop at the first negative solution
         for runV in params[runtype]:
             stats = runtest(solver, runtype, runV, k_val, k_name,
                             plotfile=plot_name(k_name, runtype, solver['name'], runV))
             case_rows.append(stats)
             c = classify_positivity(stats)
-            if high is None:
-                if c == "pass":
-                    low = stats
-                elif c == "fail":
-                    high = stats
+            if c == "pass":
+                low = stats
+            elif c == "fail":
+                high = stats
+                break
 
         initial = bracket_rows(low, high, "largest_nonnegative", "smallest_negative")
 
