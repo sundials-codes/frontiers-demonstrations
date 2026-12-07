@@ -285,7 +285,7 @@ All plots are saved in `bin`.
 
 Notes:
 
-* The population test has two modes that must be run in this order: `uncheckedSMOOTH` runs every method, finds the largest step size or tolerance with a nonnegative solution (search and bisection), and saves the final-time plot of each run in `finalSoln_plots/` (used to choose the smoothness tolerances `TAU`); `ssp` uses the `TAU` values set in `runtests_population.py` to find the largest ssp-smooth step size or tolerance.
+* The population test has two modes that must be run in this order: `uncheckedSMOOTH` runs every method, finds the largest step size or tolerance with a nonnegative solution (search and bisection), and saves the final-time plot of each run in `finalSoln_plots/` (used to choose the smoothness tolerances `TAU`); `ssp` uses the `TAU` values set in `runtests_population.py` to find the largest ssp-smooth step size or tolerance for d = 0.02 and d = 0.04 (d = 0 is used in `uncheckedSMOOTH` only).
 * The fixed and adaptive scripts always run `uncheckedSMOOTH` for both run types, so they also copy `population_runs_with_bisection.xlsx`, `bisection_initial_brackets.xlsx` and `bisection_final_brackets.xlsx` into `statistics`. In `bisection_ssp_final_brackets.xlsx`, only the rows of the run type that was rerun are replaced.
 
 #### Hyperbolic relaxation (compressible Euler)
@@ -314,7 +314,7 @@ The `.sh` scripts call the following Python scripts, which can also be run direc
   python3 runtests_linear_adv_rec.py [adaptive | fixed | plots] [--threads N]
   python3 runtests_population.py uncheckedSMOOTH [--threads N]
   python3 runtests_population.py ssp [adaptive | fixed] [--threads N]
-  python3 runtests_population.py plots [diffk0 diffk02 diffk04]
+  python3 runtests_population.py plots [diffk02 diffk04]
   python3 runtests_hyperbolic_relaxation.py [adaptive | fixed | plots] [--threads N]
 ```
 

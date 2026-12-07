@@ -21,7 +21,7 @@
 #         finalSoln_plots/<kname>/<runtype>/   final-time plot of every run in population_runs_with_bisection.xlsx,
 #                                              used to choose TAU
 #
-#   MODE = "ssp"  (run second, after TAU is set)
+#   MODE = "ssp"  (run second, after TAU is set; d = 0.02 and d = 0.04 only, d = 0 is used in the positivity search only)
 #       Reads population_runs_with_bisection.xlsx and gives every run an ssp status: ssp if the solution is nonnegative
 #       at every time step and D <= (1 + tau) * D_ref. For each case, the runs are checked from the finest value upward
 #       until the first run that is not ssp; that run and the ssp run before it form the bracket, which is refined by
@@ -39,7 +39,7 @@
 #   MODE = "plots"
 #       Only makes the efficiency plots from population_ssp_runs_with_bisection_fixed.xlsx and
 #       population_ssp_runs_with_bisection_adaptive.xlsx (no runs). Optional further arguments select the diffusion
-#       coefficients to plot, e.g.  python3 runtests_population.py plots diffk02 diffk04  (default: all).
+#       coefficients to plot, e.g.  python3 runtests_population.py plots diffk02  (default: diffk02 and diffk04).
 #
 #   Optional "--threads N" (default 1): number of cases (method, diffusion coefficient, run type) run at the same time;
 #   the runs of one case, including its bisection, are run one after another. The runtimes (used in the runtime
@@ -75,7 +75,7 @@ if THREADS < 1:
     sys.exit("Error: --threads must be at least 1.")
 
 # run types for MODE = "ssp": both by default, or only the one given as the second argument ("fixed" or "adaptive")
-# diffusion coefficients for MODE = "plots": all by default, or the names given as further arguments (e.g. diffk02 diffk04)
+# diffusion coefficients for MODE = "plots": diffk02 and diffk04 by default, or the names given as further arguments (e.g. diffk02)
 SSP_RUNTYPES = ['fixed', 'adaptive']
 PLOT_KNAMES  = None
 if MODE == "plots":
@@ -88,7 +88,7 @@ elif len(args.extra) > 0:
 
 # smoothness tolerance: the final profile is smooth if D <= (1 + tau) * D_ref
 # set these after inspecting the final-time plots by running uncheckedSMOOTH
-TAU = {0.0: 0.0015, 0.02: 0.012, 0.04: 0.012}
+TAU = {0.02: 0.012, 0.04: 0.012}
 
 PLOT_DIR           = "finalSoln_plots"
 PLOT_TMP_DIR       = os.path.join(PLOT_DIR, "_tmp_midpoints")   # plots of bisection midpoints until it is known which are kept
@@ -270,6 +270,8 @@ params          = {'fixed': fixed_params, 'adaptive': adaptive_params}
 
 ## Diffusion coefficients
 diff_coef = {'diffk0': 0.0, 'diffk02': 0.02, 'diffk04': 0.04}
+# diffusion coefficients for the ssp check and the efficiency plots (d = 0 is used in the positivity search only)
+SSP_DIFF_COEF = {'diffk02': 0.02, 'diffk04': 0.04}
 
 solvertype = [{'name': 'SSP212',       'exe': SSP212},
               {'name': 'SSP312',       'exe': SSP312},
@@ -414,6 +416,7 @@ if MODE == "uncheckedSMOOTH":
 elif MODE == "ssp":
 
     runs = pd.read_excel("population_runs_with_bisection.xlsx").to_dict('records')
+    runs = [r for r in runs if r['diff_coef'] in SSP_DIFF_COEF.values()]
     status_name = {"pass": "ssp", "fail": "not ssp", "excluded": "sundials_failed"}
     for r in runs:
         r['ssp_status'] = status_name[classify_ssp(r)]
@@ -439,7 +442,7 @@ elif MODE == "ssp":
         final = bracket_rows(low, high, "largest_ssp", "smallest_not_ssp")
         return sorted(case_rows, key=lambda r: r['runVal']), final
 
-    cases = [(k_val, runtype, solver) for k_val in diff_coef.values()
+    cases = [(k_val, runtype, solver) for k_val in SSP_DIFF_COEF.values()
              for runtype in SSP_RUNTYPES for solver in solvertype]
     out_rows, final_rows = [], []
     for case_rows, final in run_cases(ssp_case, cases):
@@ -455,8 +458,9 @@ elif MODE == "ssp":
     if len(SSP_RUNTYPES) == 1 and os.path.exists("bisection_ssp_final_brackets.xlsx"):
         # only one run type was run: keep the rows of the other run type from the existing file
         old_df   = pd.read_excel("bisection_ssp_final_brackets.xlsx")
+        old_df   = old_df[old_df['diff_coef'].isin(SSP_DIFF_COEF.values())]
         final_df = pd.concat([old_df[old_df['Runtype'] != SSP_RUNTYPES[0]], final_df], ignore_index=True)
-        k_order  = {v: i for i, v in enumerate(diff_coef.values())}
+        k_order  = {v: i for i, v in enumerate(SSP_DIFF_COEF.values())}
         rt_order = {'fixed': 0, 'adaptive': 1}
         final_df['_order'] = 2 * final_df['diff_coef'].map(k_order) + final_df['Runtype'].map(rt_order)
         final_df = final_df.sort_values('_order', kind='stable').drop(columns='_order')
@@ -492,10 +496,10 @@ if MODE == "plots" or (MODE == "ssp" and len(SSP_RUNTYPES) == 2):
                  ('runtime', 'runtime', 'runtime')]
     y_metrics = [('err_rel', 'err_rel', 'err_rel')]
 
-    if PLOT_KNAMES is not None and any(k not in diff_coef for k in PLOT_KNAMES):
-        sys.exit("Error: diffusion coefficient names must be among " + ", ".join(diff_coef.keys()) + ".")
+    if PLOT_KNAMES is not None and any(k not in SSP_DIFF_COEF for k in PLOT_KNAMES):
+        sys.exit("Error: diffusion coefficient names must be among " + ", ".join(SSP_DIFF_COEF.keys()) + ".")
 
-    for k_name, k_val in diff_coef.items():
+    for k_name, k_val in SSP_DIFF_COEF.items():
         if PLOT_KNAMES is not None and k_name not in PLOT_KNAMES:
             continue
         for x_metric, x_label, x_filename in x_metrics:
@@ -534,7 +538,5 @@ if MODE == "plots" or (MODE == "ssp" and len(SSP_RUNTYPES) == 2):
 
                 ax.set_xlabel(f'{x_label}', fontsize=20)
                 ax.set_ylabel(f'{y_label} (d={k_val})', fontsize=20)
-                if k_val == 0.0:
-                    ax.set_ylim(bottom=5e-10)
                 plt.savefig(f"{x_filename}_rel_err_population_{k_name}.png", bbox_inches="tight")
                 plt.close(fig)
