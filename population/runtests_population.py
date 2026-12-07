@@ -7,14 +7,14 @@
 #              the final-time plots.
 #
 #   MODE = "uncheckedSMOOTH"  (run first; smoothness is not checked)
-#       For each method, diffusion coefficient and run type, the list values are run from the finest dt (tightest rtol)
-#       upward until the first value with a negative solution at one or more time steps. That value and the last value
+#       For each method, diffusion coefficient and run type, all list values are run, from the finest dt (tightest rtol)
+#       upward. The first value with a negative solution at one or more time steps and the last value
 #       before it with a nonnegative solution at every time step form the initial bisection bracket. The bracket is
-#       refined by bisection (test values rounded to four significant figures) to find the largest value with a
+#       refined by bisection (tolerances rounded to four significant figures, step sizes FINAL_TIME/n) to find the largest value with a
 #       nonnegative solution at every time step and the smallest value with a negative solution.
 #       Runs with a SUNDIALS failure are recorded but skipped, they never become an end of a bracket.
 #       Output:
-#         population_runs_with_bisection.xlsx  list values from the finest up to the upper end of the initial bracket,
+#         population_runs_with_bisection.xlsx  all list values,
 #                                              plus the final bracket (midpoints that were discarded are not kept)
 #         bisection_initial_brackets.xlsx      the initial bracket (two rows per case)
 #         bisection_final_brackets.xlsx        the final bracket (two rows per case)
@@ -126,9 +126,9 @@ def runtest(solver, modetype, runV, kVal, kName, plotfile=None):
              'err_rel': 0.0, 'runtime': 0.0, 'avg_dt': 0.0}
 
     if (modetype == "adaptive"):
-        runcommand = " %s   --rtol %e   --k %e" % (solver['exe'], runV, kVal)
+        runcommand = " %s   --rtol %.17g   --k %e" % (solver['exe'], runV, kVal)
     elif (modetype == "fixed"):
-        runcommand = " %s   --fixed_h %e   --rtol 1e-8   --k %e" % (solver['exe'], runV, kVal)
+        runcommand = " %s   --fixed_h %.17g   --rtol 1e-8   --k %e" % (solver['exe'], runV, kVal)
 
     result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stats['ReturnCode'] = result.returncode
@@ -264,7 +264,8 @@ SSP923       = "./population   --dirk_table ARKODE_SSP_ESDIRK_9_2_3       --erk_
 
 # search lists (sorted from smallest to largest), same as runtests_population.py
 adaptive_params = [1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 5e-5, 1e-4, 5e-4, 1e-3, 5e-3, 1e-2, 5e-2, 1e-1, 5e-1, 1.0, 2.0, 3.0, 4.0, 5.0] #relative tolerances
-fixed_params    = [0.25 * (2 ** i) for i in range(-11, 6)] #fixed step sizes
+# fixed step sizes: all are FINAL_TIME/n with n an integer, so that the last step of a run is not shortened
+fixed_params    = [0.25 * (2 ** i) for i in range(-11, 4)] + [FINAL_TIME / n for n in (4, 3, 2, 1)]
 params          = {'fixed': fixed_params, 'adaptive': adaptive_params}
 
 ## Diffusion coefficients
@@ -291,11 +292,14 @@ def plot_name(kName, runtype, method, runV, folder=None):
     return os.path.join(folder, f"finalSoln_{kName}_{runtype}_{method}_{fmt_val(runV)}.png")
 
 # Picks the next bisection value as the midpoint, rounded to four significant figures, skipping values where SUNDIALS failed.
-def next_test_value(lowVal, highVal, failed):
+def next_test_value(lowVal, highVal, failed, runtype):
     """ midpoint (four significant figures) of the lowest gap between lowVal, the SUNDIALS-failed values and highVal """
     points = [lowVal] + sorted(v for v in failed if lowVal < v < highVal) + [highVal]
     for a, b in zip(points[:-1], points[1:]):
-        mid = round_to_sf((a + b) / 2.0, 4)
+        if runtype == "fixed":    # step size FINAL_TIME/n, with n the midpoint of the two numbers of steps
+            mid = FINAL_TIME / ((round(FINAL_TIME / a) + round(FINAL_TIME / b)) // 2)
+        else:
+            mid = round_to_sf((a + b) / 2.0, 4)
         if a < mid < b and mid not in failed:
             return mid
     return None
@@ -313,7 +317,7 @@ def bisection(low, high, classify, tmp_plots):
     kName = kname_of[kVal]
     failed = []
     while True:
-        midVal = next_test_value(low['runVal'], high['runVal'], failed)
+        midVal = next_test_value(low['runVal'], high['runVal'], failed, runtype)
         if midVal is None or len(failed) >= MAX_SUNDIALS_FAILS:
             break
         pfile = plot_name(kName, runtype, solver['name'], midVal, PLOT_TMP_DIR) if tmp_plots else None
@@ -360,17 +364,18 @@ if MODE == "uncheckedSMOOTH":
         case_rows = []
         low, high = None, None
 
-        # list values from the finest upward, stop at the first negative solution
+        # all list values from the finest upward; the bracket is the first negative solution and the last nonnegative
+        # one before it (the values above it are run to record whether the solution is nonnegative again)
         for runV in params[runtype]:
             stats = runtest(solver, runtype, runV, k_val, k_name,
                             plotfile=plot_name(k_name, runtype, solver['name'], runV))
             case_rows.append(stats)
             c = classify_positivity(stats)
-            if c == "pass":
-                low = stats
-            elif c == "fail":
-                high = stats
-                break
+            if high is None:
+                if c == "pass":
+                    low = stats
+                elif c == "fail":
+                    high = stats
 
         initial = bracket_rows(low, high, "largest_nonnegative", "smallest_negative")
 

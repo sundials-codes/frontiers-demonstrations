@@ -46,7 +46,9 @@
  #include <fstream>
  #include <iomanip>
  #include <iostream>
+ #include <cstdint>
  #include <limits>
+ #include <random>
  #include <sstream>
  #include <string>
  #include <vector>
@@ -180,11 +182,11 @@ int main(int argc, char* argv[])
   if (check_flag((void*)y, "N_VNew_Serial", 0)) { return 1; }
   N_VConst(0.0, y); /* Set initial conditions */
   sunrealtype* y0 = N_VGetArrayPointer(y); /* access data array for initial conditions */
-  srandom((unsigned int)udata.seed);
+  /* std::mt19937 gives the same sequence on every platform (random() does not). With k = rng()
+     and M = 2^32 - 1, the value 0.8 + 0.4*k/M is formed with one division, (2*M + k)/(2.5*M). */
+  std::mt19937 rng((std::uint32_t)udata.seed);
   for (int i = 0; i < udata.N; i++){
-    sunrealtype f0 = SUN_RCONST(0.8) + SUN_RCONST(0.4) *
-                    ((sunrealtype)random() / SUN_RCONST(2147483647.0));
-    y0[i] += f0; /* set initial condition: includes the random value when t=0 */
+    y0[i] = (sunrealtype)(UINT64_C(8589934590) + rng()) / SUN_RCONST(10737418237.5);
   }
 
   /* The following lines is to check if the random number generated in this 
@@ -227,10 +229,6 @@ int main(int argc, char* argv[])
 
   flag = ARKodeSetStopTime(arkode_mem, uopts.Tf);
   if (check_flag(&flag, "ARKodeSetStopTime", 1)) { return 1; }
-
-  /* Specifies that the implicit portion of the problem is linear. */
-  flag = ARKodeSetLinear(arkode_mem, 0);
-  if (check_flag(&flag, "ARKodeSetLinear", 1)) { return 1; }
   
   /* Initialize GMRES solver -- no preconditioning, with up to N iterations  */
   SUNLinearSolver LS = SUNLinSol_SPGMR(y, SUN_PREC_NONE, udata.N, ctx);

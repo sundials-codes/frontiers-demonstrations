@@ -44,9 +44,9 @@ def runtest(solver, modetype, runV):
              'err_rel': 0.0, 'avg_dt':0.0}
 
     if (modetype == "adaptive"):
-        runcommand = " %s  --rtol %e  " % (solver['exe'], runV)
+        runcommand = " %s  --rtol %.17g  " % (solver['exe'], runV)
     elif (modetype == "fixed"):
-        runcommand = " %s  --fixed_h %e  --rtol 1e-8  " % (solver['exe'], runV)
+        runcommand = " %s  --fixed_h %.17g  --rtol 1e-8  " % (solver['exe'], runV)
     
     result = subprocess.run(shlex.split(runcommand), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stats['Runtype']        = modetype
